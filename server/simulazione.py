@@ -164,6 +164,14 @@ class Simulatore:
         self.cfg = carica_config()
         self._prossimo_controllo: dict[str, float] = {}
         self.p = self._carica() or self._nuovo()
+        self._aggiorna_formato()
+
+    def _aggiorna_formato(self) -> None:
+        """Portafogli salvati dalle versioni di prima: i mercati gia' incassati di cui
+        mancava solo il vincitore passano nella lista da_risolvere."""
+        lista = self.p.setdefault("da_risolvere", [])
+        for slug, fine in self.p.pop("senza_vincitore", []):
+            lista.append({"slug": slug, "fine_ts": fine, "lato": "up", "quote": 0.0, "costo": 0.0})
 
     # ------------------------------------------------------------ file
     def _carica(self) -> dict | None:
@@ -252,7 +260,7 @@ class Simulatore:
                 # 3) copertura: verso la fine compra l'altro lato a qualsiasi prezzo, cosi'
                 #    il mercato finisce con Up e Down insieme (niente scommessa).
                 #    Sotto il minimo di Polymarket (5 quote) ne compra 5: ne avanza qualcuna.
-                if copertura and manca >= 0.01:
+                if copertura and manca >= 1:   # per meno di una quota non conviene comprarne 5
                     comprate = self._compra(pos, altro, PREZZO_MAX_COPERTURA,
                                             max(manca, c["min_quote"]), c, "copertura")
                     pos["coperte"] = pos.get("coperte", 0.0) + comprate
@@ -275,7 +283,7 @@ class Simulatore:
             if prezzo > limite + 1e-9 or resto <= 0:
                 break
             fee_q = commissione(prezzo, rate, esp)
-            q = math.floor(min(qta, resto, cassa / (prezzo + fee_q)) * 100) / 100
+            q = math.floor(min(qta, resto, cassa / (prezzo + fee_q)) * 100 + 1e-6) / 100
             if q <= 0:
                 break
             pezzi.append((prezzo, q, fee_q))
@@ -296,85 +304,92 @@ class Simulatore:
         return totale
 
     # ------------------------------------------------------------ chiusura dei mercati
-    def incassa_coppie(self, ora: float) -> list[dict]:
-        """Mercati appena finiti con solo coppie Up + Down: incassa subito 1 $ a coppia.
-        Chi ha vinto non cambia l'incasso, quindi non serve aspettare Polymarket
-        (su Polymarket una coppia Up + Down si riconverte in 1 $ quando vuoi)."""
+    def chiudi_finiti(self, ora: float) -> list[dict]:
+        """Chiude ogni mercato nel momento in cui finisce. Le coppie Up + Down pagano 1 $
+        l'una comunque vada (su Polymarket una coppia si riconverte in 1 $ quando vuoi), quindi
+        si incassano subito. Le quote senza coppia aspettano di sapere chi ha vinto."""
         with self.lock:
-            pronte = [slug for slug, pos in self.p["aperte"].items()
-                      if pos["fine_ts"] <= ora
-                      and abs(pos["up"]["quote"] - pos["down"]["quote"]) < QUASI_ZERO]
-            return [self._chiudi(slug, None) for slug in pronte]
+            finiti = [slug for slug, pos in self.p["aperte"].items() if pos["fine_ts"] <= ora]
+            return [self._chiudi(slug) for slug in finiti]
+
+    def _chiudi(self, slug: str) -> dict:
+        pos = self.p["aperte"].pop(slug)
+        up, down = pos["up"], pos["down"]
+        speso = _costo(up) + _costo(down)
+        coppie = min(up["quote"], down["quote"])
+        medio = {l: (_costo(pos[l]) / pos[l]["quote"] if pos[l]["quote"] else 0.0) for l in LATI}
+        lato = "up" if up["quote"] > down["quote"] else "down"
+        scoperte = abs(up["quote"] - down["quote"])
+        if scoperte < QUASI_ZERO:
+            scoperte = 0.0
+        costo_scoperte = scoperte * medio[lato]
+        da_coppie = coppie * (1 - medio["up"] - medio["down"])
+        self.p["cassa_usd"] += coppie                     # 1 $ per coppia, subito
+        self.p.setdefault("da_risolvere", []).append(
+            {"slug": slug, "fine_ts": pos["fine_ts"], "lato": lato, "quote": scoperte, "costo": costo_scoperte})
+        self.p["chiusi"].append({
+            "slug": slug, "asset": pos["asset"], "durata": pos["durata"],
+            "inizio_ts": pos["inizio_ts"], "fine_ts": pos["fine_ts"],
+            "vincitore": None,                 # lo dice Polymarket dopo 1-6 minuti
+            "in_attesa": scoperte > 0,         # quote senza coppia non ancora pagate
+            "quote_up": up["quote"], "quote_down": down["quote"],
+            "coppie": round(coppie, 2), "scoperte": round(scoperte, 2),
+            "coperte": round(pos.get("coperte", 0.0), 2),
+            "lato_scoperto": lato if scoperte > 0 else None,
+            "speso": round(speso, 4), "incassato": round(coppie, 4),
+            # per ora le quote senza coppia contano a quanto sono costate
+            "risultato": round(coppie + costo_scoperte - speso, 4),
+            "da_coppie": round(da_coppie, 4), "da_scoperte": 0.0,
+            "commissioni": round(up["comm"] + down["comm"], 4),
+        })
+        self.p["andamento"].append([time.time(), self._valore_usd()])
+        self._salva()
+        return self.p["chiusi"][-1]
 
     def da_controllare(self, ora: float) -> list[str]:
-        """Mercati finiti da almeno 10 s di cui serve sapere chi ha vinto (al massimo ogni
-        15 s ciascuno): quelli con quote senza coppia, e quelli gia' incassati per scriverlo."""
+        """Mercati chiusi da almeno 10 s di cui non si sa ancora chi ha vinto (al massimo ogni
+        15 s ciascuno). Se non ci sono quote da pagare, dopo un'ora lascia perdere."""
         with self.lock:
-            senza = self.p.setdefault("senza_vincitore", [])
-            senza[:] = [x for x in senza if ora - x[1] < 3600]   # dopo un'ora lascia perdere
-            candidati = [(slug, pos["fine_ts"]) for slug, pos in self.p["aperte"].items()]
-            candidati += [tuple(x) for x in senza]
+            lista = self.p.setdefault("da_risolvere", [])
+            lista[:] = [x for x in lista if x["quote"] > 0 or ora - x["fine_ts"] < 3600]
             fuori = []
-            for slug, fine in candidati:
-                if fine < ora - 10 and ora >= self._prossimo_controllo.get(slug, 0):
-                    self._prossimo_controllo[slug] = ora + 15
-                    fuori.append(slug)
+            for x in lista:
+                if x["fine_ts"] < ora - 10 and ora >= self._prossimo_controllo.get(x["slug"], 0):
+                    self._prossimo_controllo[x["slug"]] = ora + 15
+                    fuori.append(x["slug"])
             return fuori
 
     def regola(self, slug: str, vincitore: str) -> dict | None:
-        """Polymarket ha detto chi ha vinto. Chiude la posizione e ritorna il riepilogo;
-        per un mercato gia' incassato scrive solo chi ha vinto e ritorna None."""
+        """Polymarket ha detto chi ha vinto: lo scrive e paga le quote senza coppia rimaste.
+        Ritorna il riepilogo del mercato se c'erano quote da pagare, altrimenti None."""
         with self.lock:
             self._prossimo_controllo.pop(slug, None)
-            if slug in self.p["aperte"]:
-                return self._chiudi(slug, vincitore)
-            senza = self.p.get("senza_vincitore", [])
-            if any(x[0] == slug for x in senza):
-                senza[:] = [x for x in senza if x[0] != slug]
-                for c in reversed(self.p["chiusi"]):
-                    if c["slug"] == slug:
-                        c["vincitore"] = vincitore
-                        break
-                self._salva()
-            return None
-
-    def _chiudi(self, slug: str, vincitore: str | None) -> dict:
-        """Chiude la posizione. vincitore None: solo coppie, incassa 1 $ a coppia."""
-        with self.lock:
-            pos = self.p["aperte"].pop(slug)
-            up, down = pos["up"], pos["down"]
-            speso = _costo(up) + _costo(down)
-            coppie = min(up["quote"], down["quote"])
-            incasso = pos[vincitore]["quote"] if vincitore else coppie   # 1 $ per quota vincente
-            self.p["cassa_usd"] += incasso
-            medio = {l: (_costo(pos[l]) / pos[l]["quote"] if pos[l]["quote"] else 0.0) for l in LATI}
-            da_coppie = coppie * (1 - medio["up"] - medio["down"])
-            lato_scoperto = "up" if up["quote"] > down["quote"] else "down"
-            scoperte = abs(up["quote"] - down["quote"])
-            if scoperte < QUASI_ZERO:
-                scoperte = 0.0
-            da_scoperte = (scoperte if lato_scoperto == vincitore else 0) - scoperte * medio[lato_scoperto]
-            if vincitore is None:
-                self.p.setdefault("senza_vincitore", []).append([slug, pos["fine_ts"]])
-            self.p["chiusi"].append({
-                "slug": slug, "asset": pos["asset"], "durata": pos["durata"],
-                "inizio_ts": pos["inizio_ts"], "fine_ts": pos["fine_ts"], "vincitore": vincitore,
-                "quote_up": up["quote"], "quote_down": down["quote"],
-                "coppie": round(coppie, 2), "scoperte": round(scoperte, 2),
-                "coperte": round(pos.get("coperte", 0.0), 2),
-                "lato_scoperto": lato_scoperto if scoperte > 0 else None,
-                "speso": round(speso, 4), "incassato": round(incasso, 4),
-                "risultato": round(incasso - speso, 4),
-                "da_coppie": round(da_coppie, 4), "da_scoperte": round(da_scoperte, 4),
-                "commissioni": round(up["comm"] + down["comm"], 4),
-            })
-            self.p["andamento"].append([time.time(), self._valore_usd()])
+            lista = self.p.get("da_risolvere", [])
+            x = next((x for x in lista if x["slug"] == slug), None)
+            if x is None:
+                return None
+            lista.remove(x)
+            vinte = x["quote"] if x["lato"] == vincitore else 0.0
+            self.p["cassa_usd"] += vinte
+            c = next((c for c in reversed(self.p["chiusi"]) if c["slug"] == slug), None)
+            if c is not None:
+                c["vincitore"] = vincitore
+                if x["quote"] > 0:
+                    c["in_attesa"] = False
+                    c["incassato"] = round(c["incassato"] + vinte, 4)
+                    c["da_scoperte"] = round(vinte - x["costo"], 4)
+                    c["risultato"] = round(c["risultato"] + vinte - x["costo"], 4)
+            if x["quote"] > 0:
+                self.p["andamento"].append([time.time(), self._valore_usd()])
             self._salva()
-            return self.p["chiusi"][-1]
+            return c if x["quote"] > 0 else None
 
     # ------------------------------------------------------------ lettura
     def _valore_usd(self) -> float:
-        return self.p["cassa_usd"] + sum(_valore_posizione(p) for p in self.p["aperte"].values())
+        # le quote senza coppia in attesa del risultato contano a quanto sono costate
+        in_attesa = sum(x["costo"] for x in self.p.get("da_risolvere", []))
+        return (self.p["cassa_usd"] + in_attesa
+                + sum(_valore_posizione(p) for p in self.p["aperte"].values()))
 
     def istantanea(self) -> dict:
         with self.lock:
@@ -408,8 +423,9 @@ class Simulatore:
                 "valore_eur": valore * tasso,
                 "risultato_eur": (valore - p["capitale_usd"]) * tasso,
                 "mercati_chiusi": len(chiusi),
-                "vinti": sum(1 for c in chiusi if c["risultato"] > 0),
-                "persi": sum(1 for c in chiusi if c["risultato"] < 0),
+                "vinti": sum(1 for c in chiusi if c["risultato"] > 0 and not c.get("in_attesa")),
+                "persi": sum(1 for c in chiusi if c["risultato"] < 0 and not c.get("in_attesa")),
+                "in_attesa": sum(1 for c in chiusi if c.get("in_attesa")),
                 "da_coppie_eur": sum(c["da_coppie"] for c in chiusi) * tasso,
                 "da_scoperte_eur": sum(c["da_scoperte"] for c in chiusi) * tasso,
                 "commissioni_eur": sum(c["commissioni"] for c in chiusi) * tasso,

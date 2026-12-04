@@ -209,13 +209,19 @@ class Stato:
             self._avvisa(riga)
 
     def regola_mercati_chiusi(self) -> None:
-        """Appena un mercato finisce incassa le coppie Up + Down (pagano 1 $ comunque vada).
-        Ogni 10 s chiede a Polymarket chi ha vinto i mercati con quote senza coppia."""
+        """Ogni mercato si chiude appena finisce: le coppie Up + Down pagano subito.
+        Ogni 10 s chiede a Polymarket chi ha vinto, per le quote senza coppia."""
         adesso = time.time()
-        for r in self.sim.incassa_coppie(adesso):
-            self._avvisa_lock(f"[{ora()}] Mercato finito: {r['coppie']:.2f} coppie Up + Down, pagano 1 $"
-                              f" l'una comunque vada: speso {r['speso']:.2f} $, incassato"
-                              f" {r['incassato']:.2f} $, risultato {r['risultato']:+.2f} $")
+        for r in self.sim.chiudi_finiti(adesso):
+            if r["scoperte"] > 0:
+                testo = (f"{r['coppie']:.2f} coppie incassate subito ({r['incassato']:.2f} $),"
+                         f" {r['scoperte']:.2f} quote {r['lato_scoperto'].capitalize()} senza coppia:"
+                         " aspetto chi ha vinto")
+            else:
+                testo = (f"{r['coppie']:.2f} coppie Up + Down, pagano 1 $ l'una comunque vada:"
+                         f" speso {r['speso']:.2f} $, incassato {r['incassato']:.2f} $,"
+                         f" risultato {r['risultato']:+.2f} $")
+            self._avvisa_lock(f"[{ora()}] Mercato finito: {testo}")
         if adesso - self._ultima_regolazione < 10:
             return
         self._ultima_regolazione = adesso
@@ -227,8 +233,8 @@ class Stato:
             if vincitore:
                 r = self.sim.regola(slug, vincitore)
                 if r:
-                    self._avvisa_lock(f"[{ora()}] Mercato chiuso, ha vinto {vincitore.capitalize()}:"
-                                      f" speso {r['speso']:.2f} $, incassato {r['incassato']:.2f} $,"
+                    self._avvisa_lock(f"[{ora()}] Ha vinto {vincitore.capitalize()}: pagate le quote senza coppia."
+                                      f" Mercato chiuso: speso {r['speso']:.2f} $, incassato {r['incassato']:.2f} $,"
                                       f" risultato {r['risultato']:+.2f} $")
 
     def azzera_portafoglio(self) -> None:

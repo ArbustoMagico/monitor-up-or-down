@@ -586,7 +586,7 @@ details table { margin-top: 10px; max-width: 640px; }
   </footer>
 </div>
 
-<script src="motore.js?v=2026-12-04.4"></script>
+<script src="motore.js?v=2026-12-04.5"></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -1122,7 +1122,7 @@ function disegnaPortafoglio(s) {
   testo("#p-cassa", `${dollari(p.cassa_usd)} (${euro(p.cassa_usd * p.tasso)})`);
   testo("#p-gioco", dollari(p.in_gioco_usd));
   testo("#p-chiusi", p.mercati_chiusi
-    ? `${p.mercati_chiusi}: ${p.vinti} in guadagno, ${p.persi} in perdita`
+    ? `${p.mercati_chiusi}: ${p.vinti} in guadagno, ${p.persi} in perdita` + (p.in_attesa ? `, ${p.in_attesa} in attesa del vincitore` : "")
     : "ancora nessuno");
   impostaSegno("#p-coppie", p.da_coppie_eur, "€");
   impostaSegno("#p-scoperte", p.da_scoperte_eur, "€");
@@ -1216,7 +1216,7 @@ function disegnaAperta(s, p, cfg) {
   }
   const altre = p.aperte.filter((a) => !c || a.slug !== c.slug);
   if (altre.length) {
-    parti.push(el("p", { class: "muted", text: `Quote senza coppia, aspetto da Polymarket chi ha vinto (di solito 1-6 minuti): ${altre.map(nomeMercato).join("; ")}.` }));
+    parti.push(el("p", { class: "muted", text: `Altri mercati ancora in corso: ${altre.map(nomeMercato).join("; ")}.` }));
   }
   box.replaceChildren(...parti);
 }
@@ -1307,7 +1307,7 @@ function disegnaChiusi(chiusi) {
     el("td", { class: "dx", text: r.scoperte >= 0.01 ? `${fmt(r.scoperte)} ${r.lato_scoperto === "up" ? "Up" : "Down"}` : "—" }),
     el("td", { class: "dx", text: dollari(r.speso) }),
     el("td", { class: "dx", text: dollari(r.incassato) }),
-    cellaSegno(r.risultato),
+    r.in_attesa ? el("td", { class: "dx muted", text: "in arrivo" }) : cellaSegno(r.risultato),
   ]));
   box.replaceChildren(el("div", { class: "scorri" }, [el("table", {}, [el("thead", {}, [testa]), el("tbody", {}, righe)])]),
     el("p", { class: "specchio", text: "Importi in dollari (USDC), la moneta di Polymarket." }));
@@ -1505,7 +1505,7 @@ if (MODO_SERVER) {
 
 /* Quando pubblico una versione nuova della pagina, le schede aperte si ricaricano da sole
    (altrimenti una scheda lasciata aperta continua con la versione vecchia). */
-const VERSIONE_PAGINA = "2026-12-04.4";
+const VERSIONE_PAGINA = "2026-12-04.5";
 async function controllaVersione() {
   if (document.hidden) return;
   const attivo = document.activeElement;

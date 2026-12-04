@@ -314,7 +314,18 @@ const Motore = (() => {
       this.prossimoControllo = new Map();
       const p = leggi(CHIAVE_PORTAFOGLIO);
       this.p = p && p.versione === 1 ? p : null;
+      if (this.p) this.aggiornaFormato();
       this.salvataggioOk = true;
+    }
+
+    /** Portafogli salvati dalle versioni di prima: i mercati gia' incassati di cui
+     *  mancava solo il vincitore passano nella lista da_risolvere. */
+    aggiornaFormato() {
+      const lista = (this.p.da_risolvere ||= []);
+      for (const [slug, fine] of this.p.senza_vincitore || []) {
+        lista.push({ slug, fine_ts: fine, lato: "up", quote: 0, costo: 0 });
+      }
+      delete this.p.senza_vincitore;
     }
 
     async prepara() {
@@ -393,7 +404,7 @@ const Motore = (() => {
           // 3) copertura: verso la fine compra l'altro lato a qualsiasi prezzo, cosi'
           //    il mercato finisce con Up e Down insieme (niente scommessa).
           //    Sotto il minimo di Polymarket (5 quote) ne compra 5: ne avanza qualcuna.
-          if (copertura && manca >= 0.01) {
+          if (copertura && manca >= 1) {   // per meno di una quota non conviene comprarne 5
             const comprate = this.compra(pos, altro, PREZZO_MAX_COPERTURA, Math.max(manca, c.min_quote), c, "copertura");
             pos.coperte = (pos.coperte || 0) + comprate;
           }
@@ -417,7 +428,7 @@ const Motore = (() => {
       for (const [prezzo, qta] of c[`book_${lato}`]) {
         if (prezzo > limite + 1e-9 || resto <= 0) break;
         const feeQ = commissione(prezzo, rate, esp);
-        const q = Math.floor(Math.min(qta, resto, cassa / (prezzo + feeQ)) * 100) / 100;
+        const q = Math.floor(Math.min(qta, resto, cassa / (prezzo + feeQ)) * 100 + 1e-6) / 100;
         if (q <= 0) break;
         pezzi.push([prezzo, q, feeQ]);
         resto -= q;
@@ -435,72 +446,38 @@ const Motore = (() => {
       return totale;
     }
 
-    /** Mercati appena finiti con solo coppie Up + Down: incassa subito 1 $ a coppia.
-     *  Chi ha vinto non cambia l'incasso, quindi non serve aspettare Polymarket. */
-    incassaCoppie(t) {
+    /** Chiude ogni mercato nel momento in cui finisce. Le coppie Up + Down pagano 1 $ l'una
+     *  comunque vada, quindi si incassano subito. Le quote senza coppia aspettano il vincitore. */
+    chiudiFiniti(t) {
       if (!this.p) return [];
-      const pronte = Object.entries(this.p.aperte)
-        .filter(([, pos]) => pos.fine_ts <= t && Math.abs(pos.up.quote - pos.down.quote) < QUASI_ZERO)
-        .map(([slug]) => slug);
-      return pronte.map((slug) => this.chiudi(slug, null));
+      const finiti = Object.keys(this.p.aperte).filter((slug) => this.p.aperte[slug].fine_ts <= t);
+      return finiti.map((slug) => this.chiudi(slug));
     }
 
-    /** Mercati finiti da almeno 10 s di cui serve sapere chi ha vinto (al massimo ogni 15 s
-     *  ciascuno): quelli con quote senza coppia, e quelli gia' incassati per scriverlo. */
-    daControllare(t) {
-      if (!this.p) return [];
-      const senza = (this.p.senza_vincitore ||= []);
-      this.p.senza_vincitore = senza.filter((x) => t - x[1] < 3600);   // dopo un'ora lascia perdere
-      const candidati = Object.entries(this.p.aperte).map(([slug, pos]) => [slug, pos.fine_ts])
-        .concat(this.p.senza_vincitore);
-      const fuori = [];
-      for (const [slug, fine] of candidati) {
-        if (fine < t - 10 && t >= (this.prossimoControllo.get(slug) || 0)) {
-          this.prossimoControllo.set(slug, t + 15);
-          fuori.push(slug);
-        }
-      }
-      return fuori;
-    }
-
-    /** Polymarket ha detto chi ha vinto. Chiude la posizione e ritorna il riepilogo;
-     *  per un mercato gia' incassato scrive solo chi ha vinto e ritorna null. */
-    regola(slug, vincitore) {
-      this.prossimoControllo.delete(slug);
-      if (this.p.aperte[slug]) return this.chiudi(slug, vincitore);
-      const senza = this.p.senza_vincitore || [];
-      if (senza.some((x) => x[0] === slug)) {
-        this.p.senza_vincitore = senza.filter((x) => x[0] !== slug);
-        const c = [...this.p.chiusi].reverse().find((x) => x.slug === slug);
-        if (c) c.vincitore = vincitore;
-        this.salva();
-      }
-      return null;
-    }
-
-    /** Chiude la posizione. vincitore null: solo coppie, incassa 1 $ a coppia. */
-    chiudi(slug, vincitore) {
+    chiudi(slug) {
       const pos = this.p.aperte[slug];
       delete this.p.aperte[slug];
       const up = pos.up, down = pos.down;
       const speso = costoLato(up) + costoLato(down);
       const coppie = Math.min(up.quote, down.quote);
-      const incasso = vincitore ? pos[vincitore].quote : coppie;   // 1 $ per quota vincente
-      this.p.cassa_usd += incasso;
       const medio = Object.fromEntries(LATI.map((l) => [l, pos[l].quote ? costoLato(pos[l]) / pos[l].quote : 0]));
-      const daCoppie = coppie * (1 - medio.up - medio.down);
-      const latoScoperto = up.quote > down.quote ? "up" : "down";
+      const lato = up.quote > down.quote ? "up" : "down";
       let scoperte = Math.abs(up.quote - down.quote);
       if (scoperte < QUASI_ZERO) scoperte = 0;
-      if (!vincitore) (this.p.senza_vincitore ||= []).push([slug, pos.fine_ts]);
-      const daScoperte = (latoScoperto === vincitore ? scoperte : 0) - scoperte * medio[latoScoperto];
+      const costoScoperte = scoperte * medio[lato];
+      this.p.cassa_usd += coppie;                       // 1 $ per coppia, subito
+      (this.p.da_risolvere ||= []).push({ slug, fine_ts: pos.fine_ts, lato, quote: scoperte, costo: costoScoperte });
       const r = {
-        slug, asset: pos.asset, durata: pos.durata, inizio_ts: pos.inizio_ts, fine_ts: pos.fine_ts, vincitore,
+        slug, asset: pos.asset, durata: pos.durata, inizio_ts: pos.inizio_ts, fine_ts: pos.fine_ts,
+        vincitore: null,                 // lo dice Polymarket dopo 1-6 minuti
+        in_attesa: scoperte > 0,         // quote senza coppia non ancora pagate
         quote_up: up.quote, quote_down: down.quote,
         coppie: arrotonda(coppie, 2), scoperte: arrotonda(scoperte, 2), coperte: arrotonda(pos.coperte || 0, 2),
-        lato_scoperto: scoperte > 0 ? latoScoperto : null,
-        speso: arrotonda(speso, 4), incassato: arrotonda(incasso, 4), risultato: arrotonda(incasso - speso, 4),
-        da_coppie: arrotonda(daCoppie, 4), da_scoperte: arrotonda(daScoperte, 4),
+        lato_scoperto: scoperte > 0 ? lato : null,
+        speso: arrotonda(speso, 4), incassato: arrotonda(coppie, 4),
+        // per ora le quote senza coppia contano a quanto sono costate
+        risultato: arrotonda(coppie + costoScoperte - speso, 4),
+        da_coppie: arrotonda(coppie * (1 - medio.up - medio.down), 4), da_scoperte: 0,
         commissioni: arrotonda(up.comm + down.comm, 4),
       };
       this.p.chiusi.push(r);
@@ -509,8 +486,50 @@ const Motore = (() => {
       return r;
     }
 
+    /** Mercati chiusi da almeno 10 s di cui non si sa ancora chi ha vinto (al massimo ogni
+     *  15 s ciascuno). Se non ci sono quote da pagare, dopo un'ora lascia perdere. */
+    daControllare(t) {
+      if (!this.p) return [];
+      this.p.da_risolvere = (this.p.da_risolvere || []).filter((x) => x.quote > 0 || t - x.fine_ts < 3600);
+      const fuori = [];
+      for (const x of this.p.da_risolvere) {
+        if (x.fine_ts < t - 10 && t >= (this.prossimoControllo.get(x.slug) || 0)) {
+          this.prossimoControllo.set(x.slug, t + 15);
+          fuori.push(x.slug);
+        }
+      }
+      return fuori;
+    }
+
+    /** Polymarket ha detto chi ha vinto: lo scrive e paga le quote senza coppia rimaste.
+     *  Ritorna il riepilogo del mercato se c'erano quote da pagare, altrimenti null. */
+    regola(slug, vincitore) {
+      this.prossimoControllo.delete(slug);
+      const lista = this.p.da_risolvere || [];
+      const x = lista.find((y) => y.slug === slug);
+      if (!x) return null;
+      this.p.da_risolvere = lista.filter((y) => y !== x);
+      const vinte = x.lato === vincitore ? x.quote : 0;
+      this.p.cassa_usd += vinte;
+      const c = [...this.p.chiusi].reverse().find((y) => y.slug === slug);
+      if (c) {
+        c.vincitore = vincitore;
+        if (x.quote > 0) {
+          c.in_attesa = false;
+          c.incassato = arrotonda(c.incassato + vinte, 4);
+          c.da_scoperte = arrotonda(vinte - x.costo, 4);
+          c.risultato = arrotonda(c.risultato + vinte - x.costo, 4);
+        }
+      }
+      if (x.quote > 0) this.p.andamento.push([adesso(), this.valoreUsd()]);
+      this.salva();
+      return x.quote > 0 ? c || null : null;
+    }
+
     valoreUsd() {
-      return this.p.cassa_usd + Object.values(this.p.aperte).reduce((a, pos) => a + valorePosizione(pos), 0);
+      // le quote senza coppia in attesa del risultato contano a quanto sono costate
+      const inAttesa = (this.p.da_risolvere || []).reduce((a, x) => a + x.costo, 0);
+      return this.p.cassa_usd + inAttesa + Object.values(this.p.aperte).reduce((a, pos) => a + valorePosizione(pos), 0);
     }
 
     istantanea() {
@@ -523,8 +542,9 @@ const Motore = (() => {
         in_gioco_usd: valore - p.cassa_usd, valore_usd: valore, valore_eur: valore * tasso,
         risultato_eur: (valore - p.capitale_usd) * tasso,
         mercati_chiusi: chiusi.length,
-        vinti: chiusi.filter((c) => c.risultato > 0).length,
-        persi: chiusi.filter((c) => c.risultato < 0).length,
+        vinti: chiusi.filter((c) => c.risultato > 0 && !c.in_attesa).length,
+        persi: chiusi.filter((c) => c.risultato < 0 && !c.in_attesa).length,
+        in_attesa: chiusi.filter((c) => c.in_attesa).length,
         da_coppie_eur: somma((c) => c.da_coppie) * tasso,
         da_scoperte_eur: somma((c) => c.da_scoperte) * tasso,
         commissioni_eur: somma((c) => c.commissioni) * tasso,
@@ -609,14 +629,18 @@ const Motore = (() => {
       }
     }
 
-    /** Appena un mercato finisce incassa le coppie Up + Down (pagano 1 $ comunque vada).
-     *  Ogni 10 s chiede a Polymarket chi ha vinto i mercati con quote senza coppia. */
+    /** Ogni mercato si chiude appena finisce: le coppie Up + Down pagano subito.
+     *  Ogni 10 s chiede a Polymarket chi ha vinto, per le quote senza coppia. */
     async regolaMercatiChiusi() {
       const t = adesso();
-      for (const r of this.sim.incassaCoppie(t)) {
-        this.avvisa(`[${ora()}] Mercato finito: ${r.coppie.toFixed(2)} coppie Up + Down, pagano 1 $ l'una`
-                    + ` comunque vada: speso ${r.speso.toFixed(2)} $, incassato ${r.incassato.toFixed(2)} $,`
-                    + ` risultato ${r.risultato >= 0 ? "+" : ""}${r.risultato.toFixed(2)} $`);
+      const segno = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
+      for (const r of this.sim.chiudiFiniti(t)) {
+        const testo = r.scoperte > 0
+          ? `${r.coppie.toFixed(2)} coppie incassate subito (${r.incassato.toFixed(2)} $), ${r.scoperte.toFixed(2)} quote`
+            + ` ${r.lato_scoperto === "up" ? "Up" : "Down"} senza coppia: aspetto chi ha vinto`
+          : `${r.coppie.toFixed(2)} coppie Up + Down, pagano 1 $ l'una comunque vada: speso ${r.speso.toFixed(2)} $,`
+            + ` incassato ${r.incassato.toFixed(2)} $, risultato ${segno(r.risultato)} $`;
+        this.avvisa(`[${ora()}] Mercato finito: ${testo}`);
       }
       if (t - this.ultimaRegolazione < 10) return;
       this.ultimaRegolazione = t;
@@ -626,9 +650,9 @@ const Motore = (() => {
         if (!vincitore) continue;
         const r = this.sim.regola(slug, vincitore);
         if (r) {
-          this.avvisa(`[${ora()}] Mercato chiuso, ha vinto ${vincitore === "up" ? "Up" : "Down"}:`
-                      + ` speso ${r.speso.toFixed(2)} $, incassato ${r.incassato.toFixed(2)} $,`
-                      + ` risultato ${r.risultato >= 0 ? "+" : ""}${r.risultato.toFixed(2)} $`);
+          this.avvisa(`[${ora()}] Ha vinto ${vincitore === "up" ? "Up" : "Down"}: pagate le quote senza coppia.`
+                      + ` Mercato chiuso: speso ${r.speso.toFixed(2)} $, incassato ${r.incassato.toFixed(2)} $,`
+                      + ` risultato ${segno(r.risultato)} $`);
         }
       }
     }
