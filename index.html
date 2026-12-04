@@ -416,7 +416,7 @@ details table { margin-top: 10px; max-width: 640px; }
       </div>
       <div class="avviso">
         <svg class="icona"><use href="#i-info"/></svg>
-        <p>Il bot lavora <b>solo mentre questa pagina è aperta</b>: se chiudi la pagina o spegni lo schermo si ferma, e riparte quando torni. I soldi virtuali restano salvati in questo browser.</p>
+        <p id="avviso-testo">Il bot lavora <b>solo mentre questa pagina è aperta</b>: se chiudi la pagina o spegni lo schermo si ferma, e riparte quando torni. I soldi virtuali restano salvati in questo browser.</p>
         <button class="bottone" id="schermo" type="button" aria-pressed="false">Tieni lo schermo acceso</button>
         <p class="negativo" id="avviso-salva" hidden>Questo browser non lascia salvare i dati (forse sei in navigazione privata): il portafoglio si perde quando chiudi la pagina.</p>
       </div>
@@ -634,8 +634,75 @@ let scarto = 0;             // ora server - ora locale (secondi)
 let cambioInCorso = null;   // {asset, durata} in attesa di conferma
 let ultimaRispostaLocale = 0;
 
-/* ---------- il motore gira in questa pagina (motore.js) */
+/* ---------- dove gira il bot
+   Di solito su un server gratuito (Render), 24 ore su 24: la pagina legge da lì.
+   ?server=no  -> il bot gira in questa pagina, come prima (motore.js)
+   ?server=qui -> il server è quello che ha mandato la pagina (per le prove) */
+const SERVER = "https://monitor-up-or-down.onrender.com";
+const PARAMETRO = new URLSearchParams(location.search).get("server");
+const STESSO_SERVER = PARAMETRO === "qui" || location.hostname.endsWith(".onrender.com");
+const MODO_SERVER = PARAMETRO !== "no" && (STESSO_SERVER || !!SERVER);
+const BASE = STESSO_SERVER ? "" : SERVER;
+const CHIAVE_PIN = "monitor-updown/pin";
+let primaRisposta = false;
+
+async function aggiornaDalServer() {
+  if (document.visibilityState === "hidden") { setTimeout(aggiornaDalServer, 2000); return; }
+  try {
+    const r = await fetch(`${BASE}/api/stato?minuti=${minuti}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const s = await r.json();
+    scarto = s.ora - Date.now() / 1000;
+    ultimaRispostaLocale = Date.now();
+    primaRisposta = true;
+    ultimo = s;
+    disegna(s);
+  } catch (e) {
+    statoConnessione(primaRisposta ? "giu" : "lento", primaRisposta
+      ? "Server non raggiungibile, riprovo…"
+      : "Sveglio il server (se dormiva serve circa un minuto)…");
+  } finally {
+    setTimeout(aggiornaDalServer, 2000);
+  }
+}
+
+function leggiPin(chiediDiNuovo) {
+  let pin = null;
+  if (!chiediDiNuovo) { try { pin = localStorage.getItem(CHIAVE_PIN); } catch { /* niente */ } }
+  if (!pin) pin = prompt("PIN del bot (serve per i comandi: ricomincia, cambia mercato, regole):")?.trim() || null;
+  return pin;
+}
+
+/** Manda un comando al server col PIN. Ritorna {ok, errore}. */
+async function comando(percorso, dati = {}) {
+  for (let prova = 0; prova < 2; prova++) {
+    const pin = leggiPin(prova > 0);
+    if (!pin) return { ok: false, errore: "serve il PIN" };
+    let r;
+    try {
+      r = await fetch(BASE + percorso, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin },
+        body: JSON.stringify(dati),
+      });
+    } catch {
+      return { ok: false, errore: "server non raggiungibile" };
+    }
+    const corpo = await r.json().catch(() => ({}));
+    if (r.status === 401) {
+      try { localStorage.removeItem(CHIAVE_PIN); } catch { /* niente */ }
+      if (String(corpo.errore).startsWith("troppi")) return { ok: false, errore: corpo.errore };
+      alert(`${corpo.errore || "PIN sbagliato"}: riprova.`);
+      continue;
+    }
+    if (r.ok) { try { localStorage.setItem(CHIAVE_PIN, pin); } catch { /* niente */ } }
+    return { ok: r.ok, errore: corpo.errore };
+  }
+  return { ok: false, errore: "PIN sbagliato" };
+}
+
+/* ---------- oppure il motore gira in questa pagina (motore.js) */
 function aggiorna() {
+  if (MODO_SERVER) { if (ultimo) disegna(ultimo); return; }
   const st = Motore.stato;
   if (!st) {
     statoConnessione("lento", Motore.inAttesa
@@ -652,9 +719,21 @@ function aggiorna() {
   }
 }
 
-function cambiaMercato(asset, durata) {
-  Motore.stato?.cambia(asset, durata);
-  aggiorna();
+async function cambiaMercato(asset, durata) {
+  if (!MODO_SERVER) {
+    Motore.stato?.cambia(asset, durata);
+    aggiorna();
+    return;
+  }
+  cambioInCorso = { asset, durata };
+  $("#contenuto").classList.add("in-cambio");
+  const r = await comando("/api/imposta", { asset, durata });
+  if (!r.ok) {
+    cambioInCorso = null;
+    $("#contenuto").classList.remove("in-cambio");
+    if (ultimo) sincronizzaControlli(ultimo);     // rimette la scelta di prima
+    statoConnessione("giu", `Cambio non fatto: ${r.errore || "riprova"}`);
+  }
 }
 
 $("#controlli").addEventListener("change", () => {
@@ -1262,13 +1341,18 @@ function disegnaOperazioni(ops) {
 
 $("#azzera").addEventListener("click", async (e) => {
   const st = Motore.stato;
-  if (!st) return;
-  const cap = st.sim.cfg.capitale_eur;
-  if (!confirm(`Ricominciare da ${fmt(cap, 0)} € virtuali? Le operazioni simulate fatte finora vengono cancellate.`)) return;
+  const cfg = regoleAttuali();
+  if (!cfg || (!MODO_SERVER && !st)) return;
+  if (!confirm(`Ricominciare da ${fmt(cfg.capitale_eur, 0)} € virtuali? Le operazioni simulate fatte finora vengono cancellate.`)) return;
   const b = e.currentTarget;
   b.disabled = true;
   try {
-    await st.azzeraPortafoglio();
+    if (MODO_SERVER) {
+      const r = await comando("/api/simulazione/azzera");
+      if (!r.ok) alert(`Non fatto: ${r.errore || "riprova"}.`);
+    } else {
+      await st.azzeraPortafoglio();
+    }
   } finally {
     b.disabled = false;
     aggiorna();
@@ -1278,27 +1362,45 @@ $("#azzera").addEventListener("click", async (e) => {
 /* ---------- regole modificabili */
 const CAMPI_REGOLE = ["capitale_eur", "spesa_max_per_mercato_usd", "primo_lato_max", "coppia_max",
   "copertura_ultimi_secondi", "no_ingresso_ultimi_secondi"];
+function regoleAttuali() {
+  return MODO_SERVER ? ultimo?.sim?.config : Motore.stato?.sim.cfg;
+}
 function riempiRegole() {
-  const cfg = Motore.stato?.sim.cfg;
+  const cfg = regoleAttuali();
   if (!cfg) return;
   const f = $("#form-regole");
   for (const k of CAMPI_REGOLE) f.elements[k].value = String(cfg[k]);
   f.elements.copri_sempre.checked = cfg.copri_sempre;
 }
 $("#box-regole").addEventListener("toggle", (e) => { if (e.currentTarget.open) { riempiRegole(); testo("#esito-regole", ""); } });
-$("#form-regole").addEventListener("submit", (e) => {
+$("#form-regole").addEventListener("submit", async (e) => {
   e.preventDefault();
   const st = Motore.stato;
-  if (!st) return;
+  if (!MODO_SERVER && !st) return;
   const f = e.currentTarget;
   const nuove = { copri_sempre: f.elements.copri_sempre.checked };
   for (const k of CAMPI_REGOLE) nuove[k] = Number(String(f.elements[k].value).replace(",", "."));
-  const errore = st.sim.impostaRegole(nuove);
+  let errore = Motore.validaRegole(nuove)[1];
+  const capitaleAdesso = MODO_SERVER ? ultimo?.sim?.capitale_eur : st.sim.p.capitale_eur;
+  if (!errore) {
+    if (MODO_SERVER) {
+      const b = f.querySelector('[type="submit"]');
+      b.disabled = true;
+      try {
+        const r = await comando("/api/regole", nuove);
+        errore = r.ok ? null : (r.errore || "riprova");
+      } finally {
+        b.disabled = false;
+      }
+    } else {
+      errore = st.sim.impostaRegole(nuove);
+    }
+  }
   const out = $("#esito-regole");
   out.className = errore ? "negativo" : "positivo";
   out.textContent = errore
     ? `Non salvato: ${errore}.`
-    : (nuove.capitale_eur !== st.sim.p.capitale_eur
+    : (nuove.capitale_eur !== capitaleAdesso
       ? "Salvate. Il nuovo capitale vale quando premi «Ricomincia»."
       : "Salvate: valgono da subito.");
   aggiorna();
@@ -1393,10 +1495,17 @@ function disegnaRegistro(righe) {
 new ResizeObserver(() => { if (ultimo) { firmaIsto = ""; disegnaGrafico(ultimo.storico, ultimo.ora); disegnaIstogramma(ultimo.riepilogo.istogramma); } })
   .observe($("#area-grafico"));
 
-Motore.avvia();
-aggiorna();
-setInterval(aggiorna, 1000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") aggiorna(); });
+if (MODO_SERVER) {
+  // Il bot gira sul server: qui si guarda soltanto, niente schermo da tenere acceso.
+  $("#avviso-testo").innerHTML = "Il bot gira <b>24 ore su 24 su un server</b>: puoi chiudere la pagina, continua lo stesso. Ricomincia, cambio di mercato e regole chiedono il PIN.";
+  bottoneSchermo.hidden = true;
+  aggiornaDalServer();
+} else {
+  Motore.avvia();
+  aggiorna();
+  setInterval(aggiorna, 1000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") aggiorna(); });
+}
 </script>
 </body>
 </html>

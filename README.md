@@ -5,10 +5,11 @@ Pagina web che segue i mercati "Up or Down" di Polymarket (Bitcoin, Ethereum, So
 
 - **Sola lettura:** legge solo i prezzi pubblici di Polymarket (e il cambio USDC/EUR di Kraken).
   Nessun ordine vero, nessun login, nessuna chiave.
-- **Portafoglio virtuale da 1.000 €:** salvato nel browser di chi apre la pagina (ogni telefono o
-  PC ha il suo).
-- **Funziona solo mentre la pagina è aperta:** il bot gira dentro il browser. Se chiudi la pagina o
-  spegni lo schermo si ferma; quando torni incassa i mercati finiti nel frattempo.
+- **Portafoglio virtuale da 1.000 €**, uno solo per tutti.
+- **Gira 24 ore su 24** su un server gratuito (Render). La pagina su GitHub mostra quello che fa
+  il server: puoi chiuderla, il bot continua.
+- **Comandi col PIN:** «Ricomincia», cambio di moneta/durata e regole chiedono un PIN.
+  Guardare non lo chiede.
 
 ## Le regole del bot (modificabili nella pagina)
 
@@ -24,7 +25,20 @@ degli altri bot: nella realtà i risultati sarebbero peggiori.
 
 Sito non ufficiale, non collegato a Polymarket. Non è un consiglio finanziario.
 
-## File
+## Come è fatto
 
-- `index.html`: la pagina.
-- `motore.js`: lettura dei prezzi e simulazione del portafoglio.
+- `index.html`, `motore.js`: la pagina. Con `?server=no` il bot gira nel browser come prima
+  (portafoglio salvato in quel browser, solo mentre la pagina è aperta).
+- `server/`: il bot in Python (solo libreria standard) che gira su Render.
+  Comando di avvio su Render:
+
+  ```
+  python server/interfaccia.py --non-aprire --host 0.0.0.0 --pagina ../index.html --pin-hash-file pin.hash --origine https://arbustomagico.github.io --ripristina-da https://raw.githubusercontent.com/ArbustoMagico/monitor-up-or-down/dati/portafoglio-backup.json
+  ```
+
+- Il servizio gratuito di Render si addormenta dopo 15 minuti senza visite e cancella i file
+  quando riparte. Per questo:
+  - il bot visita se stesso ogni 10 minuti;
+  - `.github/workflows/backup.yml` ogni 15 minuti salva il portafoglio nel ramo `dati`
+    (e intanto lo tiene sveglio). Se Render riavvia, il bot riparte dall'ultimo backup.
+- `server/pin.hash` contiene solo l'impronta del PIN, non il PIN.

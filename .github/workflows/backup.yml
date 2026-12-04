@@ -1,0 +1,59 @@
+# Ogni 15 minuti scarica il portafoglio virtuale dal server (Render) e lo salva nel ramo "dati".
+# Se Render riavvia il bot, il bot riparte da qui. La visita tiene anche sveglio il server.
+name: Backup del portafoglio
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  SERVER: https://monitor-up-or-down.onrender.com
+  FILE: portafoglio-backup.json
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: server
+
+      - name: Scarica il portafoglio dal server
+        run: |
+          for i in 1 2 3; do
+            curl -fsS --compressed --max-time 90 "$SERVER/api/backup" -o "$RUNNER_TEMP/nuovo.json" && exit 0
+            sleep 30
+          done
+          echo "Server non raggiungibile" && exit 1
+
+      - name: Decide se salvarlo
+        id: decidi
+        run: |
+          curl -fsS "https://raw.githubusercontent.com/${{ github.repository }}/dati/$FILE?t=$(date +%s)" \
+            -o "$RUNNER_TEMP/vecchio.json" || echo "{}" > "$RUNNER_TEMP/vecchio.json"
+          if python3 server/decidi_backup.py "$RUNNER_TEMP/vecchio.json" "$RUNNER_TEMP/nuovo.json"; then
+            echo "salva=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Salva nel ramo "dati" (un solo commit, sostituito ogni volta)
+        if: steps.decidi.outputs.salva == 'si'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir "$RUNNER_TEMP/dati" && cd "$RUNNER_TEMP/dati"
+          git init -q -b dati
+          cp "$RUNNER_TEMP/nuovo.json" "$FILE"
+          git add "$FILE"
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -qm "Backup del portafoglio virtuale"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" dati

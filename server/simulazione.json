@@ -1,0 +1,9 @@
+{
+  "capitale_eur": 1000,
+  "spesa_max_per_mercato_usd": 100,
+  "primo_lato_max": 0.48,
+  "coppia_max": 0.9,
+  "no_ingresso_ultimi_secondi": 60,
+  "copri_sempre": true,
+  "copertura_ultimi_secondi": 90
+}
