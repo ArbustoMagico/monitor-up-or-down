@@ -1,0 +1,1402 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Monitor di sola lettura dei mercati Up or Down di Polymarket, con un portafoglio virtuale da 1000 € che simula la strategia Up + Down. Nessun ordine vero.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='11.5' fill='white' stroke='%23191919' stroke-width='1.5'/%3E%3Cpath d='M13 1.5a11.5 11.5 0 0 1 11.5 11.5H1.5A11.5 11.5 0 0 1 13 1.5Z' fill='%23257de0'/%3E%3C/svg%3E">
+<title>Monitor Up or Down · simulazione</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --surface-2: #f4f4f3;
+  --ink: #191919;
+  --ink-2: #5f5f5f;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --hair: rgba(11, 11, 11, .10);
+  --s1: #257de0;            /* serie 1: costo con commissioni */
+  --s2: #f47230;            /* serie 2: solo prezzi */
+  --good: #0aac23;
+  --good-ink: #006c10;
+  --good-wash: rgba(10, 172, 35, .10);
+  --warn: #fbb315;
+  --bad: #dc3c3d;
+  --bad-ink: #b3261e;
+  --depth: rgba(37, 125, 224, .14);
+  --focus: #257de0;
+  --s7: #6a4ce2;            /* valore del portafoglio */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #191919;
+    --surface-2: #232323;
+    --ink: #efefef;
+    --ink-2: #a3a3a3;
+    --grid: #303030;
+    --axis: #474747;
+    --hair: rgba(255, 255, 255, .10);
+    --s1: #338ced;
+    --s2: #e76624;
+    --good: #0aac23;
+    --good-ink: #53c556;
+    --good-wash: rgba(10, 172, 35, .11);
+    --bad: #dc3c3d;
+    --bad-ink: #ff7b72;
+    --depth: rgba(51, 140, 237, .22);
+    --focus: #338ced;
+    --s7: #9887ef;
+  }
+}
+
+* { box-sizing: border-box; }
+html { background: var(--page); }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+  scrollbar-color: var(--axis) transparent;
+}
+::selection { background: color-mix(in srgb, var(--s1) 28%, transparent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 600; }
+.muted { color: var(--ink-2); }
+.num { font-variant-numeric: tabular-nums; }
+svg.icona { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+.pagina { max-width: 1180px; margin: 0 auto; padding: 0 28px 48px; }
+
+/* ---------- barra in alto */
+.barra {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px;
+  padding: 18px 0; border-bottom: 1px solid var(--hair);
+}
+.marchio { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+.marchio svg { width: 26px; height: 26px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 7px;
+  border: 1px solid var(--hair); border-radius: 999px; font-size: 12.5px; color: var(--ink-2);
+}
+.pill svg.icona { width: 14px; height: 14px; }
+.controlli { display: flex; flex-wrap: wrap; gap: 18px; }
+.gruppo { display: flex; align-items: center; gap: 8px; border: 0; padding: 0; margin: 0; }
+.gruppo legend { float: left; font-size: 13px; color: var(--ink-2); padding: 0; margin-right: 8px; }
+.segmenti { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface-2); border-radius: 9px; }
+.segmenti label { position: relative; }
+.segmenti input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.segmenti span {
+  display: block; padding: 4px 11px; border-radius: 7px; font-size: 13.5px; color: var(--ink-2);
+  transition: background-color .15s, color .15s; user-select: none;
+}
+.segmenti label:hover span { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.segmenti input:checked + span {
+  background: var(--page); color: var(--ink); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 1px var(--hair);
+}
+.segmenti input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+.segmenti input:disabled + span { opacity: .5; }
+
+.connessione { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); min-width: 190px; justify-content: flex-end; }
+.punto { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); flex: none; }
+.connessione[data-stato="ok"] .punto { background: var(--good); }
+.connessione[data-stato="lento"] .punto { background: var(--warn); }
+.connessione[data-stato="giu"] .punto { background: var(--bad); }
+.connessione[data-stato="giu"] { color: var(--bad-ink); }
+
+main { transition: opacity .25s ease-out; }
+main.in-cambio { opacity: .45; pointer-events: none; }
+
+section { padding: 30px 0; border-bottom: 1px solid var(--hair); }
+section:last-of-type { border-bottom: 0; }
+.testa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 16px; }
+.testa p { font-size: 13.5px; }
+
+/* ---------- verdetto */
+.verdetto { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 28px 48px; align-items: start; }
+.frase { font-size: 19px; color: var(--ink-2); }
+.cifra { font-size: clamp(52px, 7.5vw, 80px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.02; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
+.cifra small { font-size: .45em; font-weight: 500; color: var(--ink-2); letter-spacing: 0; margin-left: 6px; }
+.dettaglio { color: var(--ink-2); max-width: 62ch; }
+.esito { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-weight: 600; }
+.esito svg.icona { margin-top: 2px; }
+.esito[data-stato="si"] { color: var(--good-ink); }
+.esito[data-stato="no"] { color: var(--ink); }
+.esito[data-stato="attesa"] { color: var(--ink-2); font-weight: 400; }
+
+.mercato { padding: 18px 20px; background: var(--surface-2); border-radius: 12px; }
+.mercato h2 { display: flex; align-items: center; gap: 8px; }
+.mercato .orario { color: var(--ink-2); font-size: 14px; margin-top: 2px; }
+.conto { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 0 8px; }
+.conto strong { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.barra-tempo { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.barra-tempo span { display: block; height: 100%; width: 0; background: var(--ink-2); border-radius: 3px; transition: width 1s linear; }
+.mercato .nota { font-size: 13px; color: var(--ink-2); margin-top: 12px; }
+
+/* scala del costo */
+.scala { grid-column: 1 / -1; margin-top: 4px; }
+.binario { position: relative; height: 54px; margin: 0 8px; }
+.zona { position: absolute; top: 18px; height: 10px; }
+.zona.guadagno { left: 0; background: var(--good-wash); border-radius: 5px 0 0 5px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent); }
+.zona.perdita { right: 0; background: color-mix(in srgb, var(--ink) 7%, transparent); border-radius: 0 5px 5px 0; }
+.soglia { position: absolute; top: 10px; width: 2px; height: 26px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
+.tacca { position: absolute; top: 36px; transform: translateX(-50%); font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tacca::before { content: ""; position: absolute; left: 50%; top: -6px; width: 1px; height: 4px; background: var(--axis); }
+.segno { position: absolute; top: 23px; left: 0; }
+.segno.adesso {
+  width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+  background: var(--s1); box-shadow: 0 0 0 2px var(--page), 0 1px 3px rgba(0, 0, 0, .25);
+  transition: left .6s cubic-bezier(.16, 1, .3, 1);
+}
+.segno.minimo { width: 2px; height: 18px; margin: -9px 0 0 -1px; background: var(--ink-2); border-radius: 1px; }
+.segno.video { width: 10px; height: 10px; margin: -5px 0 0 -5px; transform: rotate(45deg); border: 2px solid var(--ink-2); background: var(--page); }
+.segno[hidden] { display: none; }
+.chiave { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--ink-2); margin: 6px 8px 0; }
+.chiave > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
+.chiave b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.k-adesso { width: 10px; height: 10px; border-radius: 50%; background: var(--s1); }
+.k-minimo { width: 2px; height: 12px; background: var(--ink-2); }
+.k-video { width: 8px; height: 8px; transform: rotate(45deg); border: 1.5px solid var(--ink-2); }
+.k-zona { width: 14px; height: 8px; border-radius: 2px; background: var(--good-wash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent); }
+
+/* ---------- order book */
+.lati { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 48px; }
+.lato header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.lato header .muted { font-size: 13.5px; }
+.prezzi { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 36px; margin: 0 0 14px; }
+.prezzi dt { font-size: 13px; color: var(--ink-2); }
+.prezzi dd { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.prezzi dd.piccolo { font-size: 17px; font-weight: 500; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--ink-2); padding: 0 8px 6px 0; border-bottom: 1px solid var(--hair); }
+td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+td.dx, th.dx { text-align: right; }
+.livelli td.barra-cella { width: 45%; padding-right: 0; }
+.profondita { height: 8px; border-radius: 0 4px 4px 0; background: var(--depth); min-width: 2px; }
+.specchio { margin-top: 18px; font-size: 13.5px; color: var(--ink-2); max-width: 90ch; }
+.specchio b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ---------- grafici */
+.legenda { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.linea-chiave { width: 16px; height: 2px; border-radius: 1px; }
+.destra { margin-left: auto; }
+.area-grafico { position: relative; }
+.area-grafico svg { display: block; width: 100%; overflow: visible; }
+.area-grafico svg:focus-visible { outline-offset: 4px; }
+.tick { font-size: 11.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.griglia { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
+.base { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.rif { stroke: var(--ink); stroke-width: 1; opacity: .55; shape-rendering: crispEdges; }
+.cambio-mercato { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.serie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.zona-g { fill: var(--good-wash); }
+.etichetta-zona { font-size: 11.5px; fill: var(--ink-2); }
+.crocetta { stroke: var(--ink-2); stroke-width: 1; shape-rendering: crispEdges; }
+.vuoto-grafico { font-size: 14px; fill: var(--ink-2); }
+
+.suggerimento {
+  position: absolute; z-index: 5; pointer-events: none; min-width: 170px;
+  padding: 9px 11px; border-radius: 9px; font-size: 13px;
+  background: var(--page); border: 1px solid var(--hair);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .14), 0 1px 3px rgba(0, 0, 0, .08);
+}
+.suggerimento[hidden] { display: none; }
+.suggerimento .quando { color: var(--ink-2); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.suggerimento .riga { display: flex; align-items: center; gap: 8px; }
+.suggerimento .riga b { font-variant-numeric: tabular-nums; min-width: 52px; }
+.suggerimento .riga span:last-child { color: var(--ink-2); }
+
+.due { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px 56px; }
+.numeri { display: grid; grid-template-columns: 1fr auto; gap: 0; margin: 0; }
+.numeri dt, .numeri dd { padding: 8px 0; border-bottom: 1px solid var(--hair); margin: 0; }
+.numeri dt { color: var(--ink-2); }
+.numeri dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.numeri dt:nth-last-of-type(1), .numeri dd:last-of-type { border-bottom: 0; }
+.barra-isto { cursor: default; }
+.barra-isto .colpo { fill: transparent; }
+.barra-isto:hover .colonna, .barra-isto:focus .colonna { filter: brightness(1.12); }
+.barra-isto:focus { outline: none; }
+.barra-isto:focus .colpo { stroke: var(--focus); stroke-width: 2; }
+
+/* ---------- occasioni */
+.vuoto { display: flex; gap: 12px; align-items: flex-start; padding: 18px 20px; background: var(--surface-2); border-radius: 12px; max-width: 760px; }
+.vuoto svg.icona { margin-top: 2px; color: var(--ink-2); }
+.vuoto p + p { color: var(--ink-2); margin-top: 2px; }
+.scorri { overflow-x: auto; }
+td.buono { color: var(--good-ink); font-weight: 600; }
+
+details { margin-top: 14px; }
+summary { cursor: pointer; color: var(--ink-2); font-size: 13.5px; width: fit-content; }
+summary:hover { color: var(--ink); }
+details table { margin-top: 10px; max-width: 640px; }
+
+/* ---------- portafoglio virtuale */
+.bottone {
+  font: inherit; font-size: 13.5px; padding: 6px 13px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--hair); background: var(--page); color: var(--ink);
+  transition: background-color .15s;
+}
+.bottone:hover { background: var(--surface-2); }
+.bottone:disabled { opacity: .55; cursor: progress; }
+.conti { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); gap: 20px 56px; align-items: start; }
+.valore { font-size: 42px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.delta { display: flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.delta[data-segno="piu"], .positivo { color: var(--good-ink); }
+.delta[data-segno="meno"], .negativo { color: var(--bad-ink); }
+.delta[data-segno="zero"] { color: var(--ink-2); }
+.regole { color: var(--ink-2); font-size: 14px; margin: 22px 0 26px; max-width: 96ch; }
+.regole b { color: var(--ink); font-weight: 600; }
+.p-due { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px 56px; margin-bottom: 28px; }
+.p-due h3, .p-sotto h3 { margin-bottom: 10px; }
+.aperta p + p, .aperta table + p, .aperta p + table { margin-top: 10px; }
+.aperta table { max-width: 420px; }
+.se { display: flex; flex-wrap: wrap; gap: 6px 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.se span { display: inline-flex; align-items: center; gap: 6px; }
+.p-sotto + .p-sotto { margin-top: 24px; }
+
+.avviso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; margin-bottom: 20px;
+  background: var(--surface-2); border-radius: 12px; font-size: 14px; }
+.avviso svg.icona { color: var(--ink-2); }
+.avviso p { flex: 1 1 260px; color: var(--ink-2); }
+.avviso b { color: var(--ink); font-weight: 600; }
+.bottone[aria-pressed="true"] { border-color: var(--good); color: var(--good-ink); }
+.box-regole { margin: -10px 0 26px; }
+.box-regole summary { font-size: 14px; padding: 6px 0; }
+#form-regole { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px 22px; margin-top: 12px; max-width: 860px; }
+#form-regole label { display: grid; gap: 5px; font-size: 13.5px; color: var(--ink-2); }
+#form-regole input:not([type="checkbox"]) { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--axis);
+  background: var(--page); color: var(--ink); width: 100%; font-variant-numeric: tabular-nums; }
+#form-regole .spunta { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 14.5px; }
+.spunta input { width: 20px; height: 20px; accent-color: var(--s1); flex: none; }
+#form-regole .azioni { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+#esito-regole { font-size: 14px; }
+.bottone.primario { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
+.bottone.primario:hover { background: color-mix(in srgb, var(--ink) 85%, var(--page)); }
+.piede { padding: 24px 0 8px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--ink-2); }
+
+/* ---------- note e registro */
+.note { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 40px; }
+.note h3 { margin-bottom: 4px; }
+.note p { color: var(--ink-2); font-size: 14px; max-width: 60ch; }
+.registro { margin-top: 26px; }
+.registro h3 { margin-bottom: 6px; }
+.registro ol { list-style: none; margin: 0; padding: 0; font: 12.5px/1.65 var(--mono); color: var(--ink-2); }
+
+.solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 880px) {
+  .pagina { padding: 0 18px 40px; }
+  .verdetto, .lati, .due, .note, .conti, .p-due { grid-template-columns: 1fr; }
+  .connessione { justify-content: flex-start; }
+  .prezzi { gap: 4px 24px; }
+}
+@media (max-width: 600px) {
+  .pagina { padding: 0 14px 32px; }
+  .barra { gap: 12px 18px; padding: 14px 0; }
+  .connessione { min-width: 0; }
+  section { padding: 24px 0; }
+  .valore { font-size: 36px; }
+  .prezzi { grid-template-columns: repeat(3, minmax(0, auto)); gap: 4px 16px; }
+  .prezzi dd { font-size: 19px; }
+  .prezzi dd.piccolo { font-size: 15px; }
+  .testa .destra { margin-left: 0; }
+}
+@media (pointer: coarse) {
+  .segmenti span { padding: 9px 13px; }
+  .bottone { min-height: 44px; padding: 8px 14px; }
+  summary { padding: 8px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
+@media (forced-colors: active) {
+  .segno.adesso, .k-adesso { background: Highlight; }
+  .serie { stroke: CanvasText; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-su" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></symbol>
+    <symbol id="i-giu" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></symbol>
+    <symbol id="i-attesa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-occhio" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.75"/></symbol>
+    <symbol id="i-vuoto" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  </defs>
+</svg>
+
+<div class="pagina">
+  <header class="barra">
+    <div class="marchio">
+      <svg viewBox="0 0 26 26" aria-hidden="true">
+        <circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M1.5 13h23" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M13 1.5a11.5 11.5 0 0 1 11.5 11.5H1.5A11.5 11.5 0 0 1 13 1.5Z" fill="var(--s1)" opacity=".9"/>
+      </svg>
+      <h1>Monitor Up or Down</h1>
+      <span class="pill"><svg class="icona"><use href="#i-occhio"/></svg>Sola lettura</span>
+    </div>
+    <form class="controlli" id="controlli" aria-label="Mercato da osservare">
+      <fieldset class="gruppo">
+        <legend>Moneta</legend>
+        <div class="segmenti">
+          <label><input type="radio" name="asset" value="btc"><span>BTC</span></label>
+          <label><input type="radio" name="asset" value="eth"><span>ETH</span></label>
+          <label><input type="radio" name="asset" value="sol"><span>SOL</span></label>
+          <label><input type="radio" name="asset" value="xrp"><span>XRP</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="gruppo">
+        <legend>Durata</legend>
+        <div class="segmenti">
+          <label><input type="radio" name="durata" value="5m"><span>5 min</span></label>
+          <label><input type="radio" name="durata" value="15m"><span>15 min</span></label>
+        </div>
+      </fieldset>
+    </form>
+    <div class="connessione" id="connessione" data-stato="attesa" role="status" aria-live="polite">
+      <span class="punto"></span><span id="connessione-testo">Mi collego…</span>
+    </div>
+  </header>
+
+  <main id="contenuto">
+    <section class="verdetto" aria-labelledby="t-verdetto">
+      <div>
+        <p class="frase" id="t-verdetto">Comprare Up + Down adesso costa</p>
+        <p class="cifra" id="costo">—<small>$</small></p>
+        <p class="dettaglio" id="dettaglio">Aspetto il primo prezzo da Polymarket.</p>
+        <p class="esito" id="esito" data-stato="attesa" aria-live="polite">
+          <svg class="icona"><use href="#i-attesa"/></svg><span>In attesa dei dati…</span>
+        </p>
+      </div>
+      <aside class="mercato" aria-labelledby="t-mercato">
+        <h2 id="t-mercato">—</h2>
+        <p class="orario" id="orario">&nbsp;</p>
+        <div class="conto"><span class="muted">Chiude tra</span><strong id="conto">—</strong></div>
+        <div class="barra-tempo" role="progressbar" aria-label="Tempo trascorso del mercato" aria-valuemin="0" aria-valuemax="100" id="barra-tempo"><span></span></div>
+        <p class="nota" id="nota-mercato">Ogni mercato dura pochi minuti, poi ne parte uno nuovo e il monitor lo segue da solo.</p>
+      </aside>
+      <div class="scala">
+        <div class="binario" id="binario" aria-hidden="true">
+          <div class="zona guadagno" style="width:50%"></div>
+          <div class="zona perdita" style="width:50%"></div>
+          <div class="soglia" style="left:50%"></div>
+          <div class="segno video" id="segno-video"></div>
+          <div class="segno minimo" id="segno-minimo" hidden></div>
+          <div class="segno adesso" id="segno-adesso" hidden></div>
+        </div>
+        <div class="chiave">
+          <span><i class="k-adesso"></i>Adesso <b id="k-adesso">—</b></span>
+          <span><i class="k-minimo"></i>Minimo visto <b id="k-minimo">—</b></span>
+          <span><i class="k-video"></i>Esempio del video <b>0,975 $</b> <span class="muted">(0,45 + 0,50 + commissioni)</span></span>
+          <span><i class="k-zona"></i>Sotto 1,00 $ si guadagna</span>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-port">
+      <div class="testa">
+        <h2 id="t-port">Portafoglio virtuale</h2>
+        <span class="pill"><svg class="icona"><use href="#i-occhio"/></svg>Soldi finti, prezzi veri</span>
+        <button class="bottone destra" id="azzera" type="button">Ricomincia da 1.000 €</button>
+      </div>
+      <div class="avviso">
+        <svg class="icona"><use href="#i-info"/></svg>
+        <p>Il bot lavora <b>solo mentre questa pagina è aperta</b>: se chiudi la pagina o spegni lo schermo si ferma, e riparte quando torni. I soldi virtuali restano salvati in questo browser.</p>
+        <button class="bottone" id="schermo" type="button" aria-pressed="false">Tieni lo schermo acceso</button>
+        <p class="negativo" id="avviso-salva" hidden>Questo browser non lascia salvare i dati (forse sei in navigazione privata): il portafoglio si perde quando chiudi la pagina.</p>
+      </div>
+      <div class="conti">
+        <div>
+          <p class="muted">Valore adesso</p>
+          <p class="valore" id="p-valore">—</p>
+          <p class="delta" id="p-delta" data-segno="zero"><span>—</span></p>
+        </div>
+        <dl class="numeri">
+          <dt>Contanti</dt><dd id="p-cassa">—</dd>
+          <dt>In gioco adesso (coppie già contate a 1 $)</dt><dd id="p-gioco">—</dd>
+          <dt>Mercati chiusi</dt><dd id="p-chiusi">—</dd>
+          <dt>Risultato delle coppie Up + Down</dt><dd id="p-coppie">—</dd>
+          <dt>Risultato delle quote senza coppia (scommessa)</dt><dd id="p-scoperte">—</dd>
+          <dt>Commissioni pagate</dt><dd id="p-comm">—</dd>
+        </dl>
+      </div>
+      <p class="regole" id="p-regole"></p>
+      <details class="box-regole" id="box-regole">
+        <summary>Cambia le regole</summary>
+        <form id="form-regole" novalidate>
+          <label>Spesa massima per mercato ($)<input name="spesa_max_per_mercato_usd" inputmode="decimal" autocomplete="off"></label>
+          <label>Primo lato: compra se costa al massimo ($)<input name="primo_lato_max" inputmode="decimal" autocomplete="off"></label>
+          <label>Coppia: completa se costa al massimo ($)<input name="coppia_max" inputmode="decimal" autocomplete="off"></label>
+          <label>Copertura: secondi prima della fine<input name="copertura_ultimi_secondi" inputmode="numeric" autocomplete="off"></label>
+          <label>Niente nuovi ingressi negli ultimi (secondi)<input name="no_ingresso_ultimi_secondi" inputmode="numeric" autocomplete="off"></label>
+          <label>Capitale virtuale (€, vale al prossimo «Ricomincia»)<input name="capitale_eur" inputmode="numeric" autocomplete="off"></label>
+          <label class="spunta"><input type="checkbox" name="copri_sempre">Copri sempre: a fine mercato compra l'altro lato a qualsiasi prezzo</label>
+          <div class="azioni">
+            <button class="bottone primario" type="submit">Salva</button>
+            <button class="bottone" type="button" id="regole-base">Valori di partenza</button>
+            <span id="esito-regole" role="status"></span>
+          </div>
+        </form>
+      </details>
+      <div class="p-due">
+        <div>
+          <h3>Andamento del valore</h3>
+          <div class="area-grafico" id="area-andamento">
+            <svg id="andamento" height="190" tabindex="0" role="img" aria-label="Valore del portafoglio virtuale dopo ogni mercato chiuso"></svg>
+            <div class="suggerimento" id="sugg-andamento" hidden></div>
+          </div>
+        </div>
+        <div class="aperta">
+          <h3>Mercato in corso</h3>
+          <div id="p-aperta"><p class="muted">Aspetto i prezzi.</p></div>
+        </div>
+      </div>
+      <div class="p-sotto">
+        <h3>Mercati chiusi</h3>
+        <div id="p-chiusi-tabella"></div>
+      </div>
+      <details class="p-sotto">
+        <summary>Tutte le operazioni simulate</summary>
+        <div id="p-operazioni"></div>
+      </details>
+    </section>
+
+    <section aria-labelledby="t-book">
+      <div class="testa">
+        <h2 id="t-book">Chi vende e chi compra adesso</h2>
+        <p class="muted">Le prime 5 offerte in vendita per ciascun lato</p>
+      </div>
+      <div class="lati">
+        <article class="lato" aria-labelledby="t-up">
+          <header><svg class="icona"><use href="#i-su"/></svg><h3 id="t-up">Up</h3><span class="muted">vince se il prezzo sale</span></header>
+          <dl class="prezzi">
+            <div><dt>Vendono a</dt><dd id="ask-up">—</dd></div>
+            <div><dt>Quote a quel prezzo</dt><dd class="piccolo" id="qta-up">—</dd></div>
+            <div><dt>Comprano a</dt><dd class="piccolo" id="bid-up">—</dd></div>
+          </dl>
+          <table class="livelli"><thead><tr><th>Prezzo</th><th class="dx">Quote</th><th><span class="solo-lettori">Profondità</span></th></tr></thead><tbody id="livelli-up"></tbody></table>
+        </article>
+        <article class="lato" aria-labelledby="t-down">
+          <header><svg class="icona"><use href="#i-giu"/></svg><h3 id="t-down">Down</h3><span class="muted">vince se il prezzo scende</span></header>
+          <dl class="prezzi">
+            <div><dt>Vendono a</dt><dd id="ask-down">—</dd></div>
+            <div><dt>Quote a quel prezzo</dt><dd class="piccolo" id="qta-down">—</dd></div>
+            <div><dt>Comprano a</dt><dd class="piccolo" id="bid-down">—</dd></div>
+          </dl>
+          <table class="livelli"><thead><tr><th>Prezzo</th><th class="dx">Quote</th><th><span class="solo-lettori">Profondità</span></th></tr></thead><tbody id="livelli-down"></tbody></table>
+        </article>
+      </div>
+      <p class="specchio" id="specchio">I due lati sono collegati: vendere Up a un prezzo equivale a comprare Down al prezzo che manca per arrivare a 1 $. Per questo la somma resta quasi sempre sopra 1,00 $.</p>
+    </section>
+
+    <section aria-labelledby="t-grafico">
+      <div class="testa">
+        <h2 id="t-grafico">Costo di una coppia nel tempo</h2>
+        <div class="legenda">
+          <span><i class="linea-chiave" style="background:var(--s1)"></i>Con commissioni</span>
+          <span><i class="linea-chiave" style="background:var(--s2)"></i>Solo prezzi</span>
+        </div>
+        <fieldset class="gruppo destra">
+          <legend>Finestra</legend>
+          <div class="segmenti" id="finestra">
+            <label><input type="radio" name="minuti" value="5" checked><span>5 min</span></label>
+            <label><input type="radio" name="minuti" value="15"><span>15 min</span></label>
+            <label><input type="radio" name="minuti" value="60"><span>1 ora</span></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="area-grafico" id="area-grafico">
+        <svg id="grafico" height="280" tabindex="0" role="img" aria-label="Costo della coppia Up più Down nel tempo. Usa le frecce per scorrere i punti."></svg>
+        <div class="suggerimento" id="sugg-grafico" hidden></div>
+      </div>
+      <details id="dati-grafico">
+        <summary>Mostra gli ultimi controlli in tabella</summary>
+        <table><thead><tr><th>Ora</th><th class="dx">Solo prezzi</th><th class="dx">Con commissioni</th></tr></thead><tbody id="tabella-grafico"></tbody></table>
+      </details>
+    </section>
+
+    <section class="due" aria-label="Statistiche">
+      <div>
+        <div class="testa">
+          <h2>Quanto costavano i prezzi Up + Down</h2>
+          <p class="muted">Senza commissioni, su tutti i controlli da quando hai aperto</p>
+        </div>
+        <div class="area-grafico" id="area-isto">
+          <svg id="istogramma" height="220" role="img" aria-label="Distribuzione della somma dei prezzi Up più Down"></svg>
+          <div class="suggerimento" id="sugg-isto" hidden></div>
+        </div>
+      </div>
+      <div>
+        <div class="testa"><h2>In numeri</h2></div>
+        <dl class="numeri">
+          <dt>In osservazione da</dt><dd id="n-durata">—</dd>
+          <dt>Controlli</dt><dd id="n-controlli">—</dd>
+          <dt>Mercati seguiti</dt><dd id="n-mercati">—</dd>
+          <dt>Prezzi sotto 1,00 $ (senza commissioni)</dt><dd id="n-sotto">—</dd>
+          <dt>Prezzo più basso visto</dt><dd id="n-min">—</dd>
+          <dt>Costo più basso con commissioni</dt><dd id="n-costo-min">—</dd>
+          <dt>Errori di rete</dt><dd id="n-errori">—</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-occasioni">
+      <div class="testa">
+        <h2 id="t-occasioni">Occasioni trovate</h2>
+        <p class="muted">Momenti in cui una coppia costava meno di 1,00 $ commissioni comprese</p>
+      </div>
+      <div id="occasioni"></div>
+    </section>
+
+    <section aria-labelledby="t-note">
+      <h2 id="t-note" class="solo-lettori">Come leggere i numeri</h2>
+      <div class="note">
+        <div>
+          <h3>Perché 1,00 $</h3>
+          <p>A fine mercato una delle due quote paga 1 $ e l'altra zero. Se una coppia Up + Down costa meno di 1 $, la differenza è guadagno sicuro; se costa di più, è una perdita sicura.</p>
+        </div>
+        <div>
+          <h3>Le commissioni</h3>
+          <p>Chi compra subito paga a Polymarket quote × <span id="nota-rate">0,05</span> × prezzo × (1 − prezzo): circa <span id="nota-cent">1,25</span> centesimi a quota quando il prezzo è 0,50. Per guadagnare servono prezzi che sommano a circa <span id="nota-soglia">0,975</span> $ o meno.</p>
+        </div>
+        <div>
+          <h3>Cosa non vede</h3>
+          <p>Un controllo al secondo non vede le occasioni che durano meno: quelle le prendono bot molto più veloci. Questo strumento non compra niente, legge solo i prezzi pubblici.</p>
+        </div>
+      </div>
+      <div class="registro">
+        <h3>Ultimi eventi</h3>
+        <ol id="registro"></ol>
+      </div>
+    </section>
+  </main>
+  <footer class="piede">
+    <p>Sito non ufficiale, non collegato a Polymarket. Legge solo i prezzi pubblici e fa operazioni con soldi finti: nessun ordine vero, nessun login, nessun consiglio finanziario.</p>
+  </footer>
+</div>
+
+<script src="motore.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const NOMI = { btc: "Bitcoin", eth: "Ethereum", sol: "Solana", xrp: "XRP" };
+const SVGNS = "http://www.w3.org/2000/svg";
+const formati = {};
+function fmt(x, dec = 2) {
+  if (x == null || !Number.isFinite(x)) return "—";
+  formati[dec] ??= new Intl.NumberFormat("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  return formati[dec].format(x);
+}
+const intero = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0 });
+const quote = (x) => (x == null ? "—" : intero.format(x));
+const ora = (t, sec = true) => new Date(t * 1000).toLocaleTimeString("it-IT", sec ? {} : { hour: "2-digit", minute: "2-digit" });
+function durataTesto(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h) return `${h} h ${m} min`;
+  if (m) return `${m} min ${s} s`;
+  return `${s} s`;
+}
+const testo = (sel, t) => { const el = $(sel); if (el.textContent !== t) el.textContent = t; };
+function el(tag, attrs = {}, figli = []) {
+  const n = tag.startsWith("svg:") ? document.createElementNS(SVGNS, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const f of figli) n.append(f);
+  return n;
+}
+function icona(id) {
+  const s = el("svg:svg", { class: "icona", "aria-hidden": "true" });
+  s.append(el("svg:use", { href: `#${id}` }));
+  return s;
+}
+
+let minuti = 5;
+const SPECCHIO_BASE = document.getElementById("specchio").textContent;
+let ultimo = null;          // ultima risposta del server
+let scarto = 0;             // ora server - ora locale (secondi)
+let cambioInCorso = null;   // {asset, durata} in attesa di conferma
+let ultimaRispostaLocale = 0;
+
+/* ---------- il motore gira in questa pagina (motore.js) */
+function aggiorna() {
+  const st = Motore.stato;
+  if (!st) {
+    statoConnessione("lento", Motore.inAttesa
+      ? "Il bot gira già in un'altra scheda: chiudila e riparte qui"
+      : "Mi collego a Polymarket…");
+    return;
+  }
+  try {
+    const s = st.istantanea(minuti);
+    ultimo = s;
+    disegna(s);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function cambiaMercato(asset, durata) {
+  Motore.stato?.cambia(asset, durata);
+  aggiorna();
+}
+
+$("#controlli").addEventListener("change", () => {
+  const f = new FormData($("#controlli"));
+  cambiaMercato(f.get("asset"), f.get("durata"));
+});
+$("#finestra").addEventListener("change", (e) => {
+  minuti = Number(e.target.value);
+  if (ultimo) disegnaGrafico(ultimo.storico, ultimo.ora);
+});
+
+function statoConnessione(stato, frase) {
+  const c = $("#connessione");
+  if (c.dataset.stato !== stato) c.dataset.stato = stato;
+  testo("#connessione-testo", frase);
+}
+
+function sincronizzaControlli(s) {
+  if (cambioInCorso) {
+    if (s.asset === cambioInCorso.asset && s.durata === cambioInCorso.durata) {
+      cambioInCorso = null;
+      $("#contenuto").classList.remove("in-cambio");
+    } else return;
+  }
+  for (const inp of document.querySelectorAll('#controlli input')) {
+    inp.checked = (inp.name === "asset" && inp.value === s.asset) || (inp.name === "durata" && inp.value === s.durata);
+  }
+}
+
+/* ---------- disegno */
+function disegna(s) {
+  sincronizzaControlli(s);
+  const adesso = s.ora;
+  const c = s.ultimo;
+  const fermo = c ? adesso - s.ultimo_ok : Infinity;
+  if (s.errore) statoConnessione("lento", "Polymarket non risponde, riprovo…");
+  else if (s.motivo === "vuoto") statoConnessione("lento", "Un lato non ha venditori (succede a fine mercato)");
+  else if (!c || s.motivo === "mancante") statoConnessione("lento", "Aspetto il prossimo mercato…");
+  else if (fermo > 10) statoConnessione("lento", `Prezzi fermi da ${Math.round(fermo)} s`);
+  else statoConnessione("ok", `In diretta · ${NOMI[s.asset]} ${s.durata === "5m" ? "5 min" : "15 min"}`);
+
+  disegnaVerdetto(s, c);
+  disegnaMercato(s, c, adesso);
+  disegnaPortafoglio(s);
+  disegnaBook(c);
+  disegnaGrafico(s.storico, adesso);
+  disegnaIstogramma(s.riepilogo.istogramma);
+  disegnaNumeri(s.riepilogo, adesso);
+  disegnaOccasioni(s.riepilogo.episodi);
+  disegnaRegistro(s.log);
+}
+
+const SCALA_MIN = 0.94, SCALA_MAX = 1.06;
+const posScala = (v) => `${(Math.min(SCALA_MAX, Math.max(SCALA_MIN, v)) - SCALA_MIN) / (SCALA_MAX - SCALA_MIN) * 100}%`;
+
+function disegnaVerdetto(s, c) {
+  const cifra = $("#costo");
+  const esito = $("#esito");
+  if (!c) {
+    cifra.firstChild.nodeValue = "—";
+    testo("#dettaglio", "Aspetto il primo prezzo da Polymarket.");
+    esito.dataset.stato = "attesa";
+    esito.replaceChildren(icona("i-attesa"), el("span", { text: s.motivo === "vuoto"
+      ? "Un lato non ha venditori: succede verso la fine del mercato, aspetto il prossimo."
+      : "In attesa dei dati…" }));
+    $("#segno-adesso").hidden = true;
+    testo("#k-adesso", "—");
+    const min0 = s.riepilogo.costo_min;
+    $("#segno-minimo").hidden = min0 == null;
+    if (min0 == null) testo("#k-minimo", "—");
+    return;
+  }
+  cifra.firstChild.nodeValue = fmt(c.costo, 3);
+  testo("#nota-rate", fmt(c.fee_rate, 2));
+  testo("#nota-cent", fmt(c.fee_rate * 0.25 * 100, 2));
+  testo("#nota-soglia", fmt(1 - c.fee_rate / 2, 3));
+  testo("#dettaglio",
+    `Up ${fmt(c.ask_up)} + Down ${fmt(c.ask_down)} = ${fmt(c.somma)} $, più ${fmt(c.commissioni, 3)} $ di commissioni. ` +
+    `A fine mercato una delle due quote paga 1,00 $.`);
+  let frase, stato, ic;
+  if (c.coppie > 0) {
+    stato = "si"; ic = "i-ok";
+    frase = `Occasione: ${fmt(1 - c.costo, 3)} $ di guadagno a coppia, fino a ${quote(c.coppie)} coppie (${fmt(c.profitto)} $ in tutto)`;
+  } else {
+    stato = "no"; ic = "i-info";
+    frase = `Nessun guadagno: ogni coppia costa ${fmt(c.costo - 1, 3)} $ più di quanto paga`;
+  }
+  if (esito.dataset.stato !== stato || esito.textContent !== frase) {
+    esito.dataset.stato = stato;
+    esito.replaceChildren(icona(ic), el("span", { text: frase }));
+  }
+  const m = $("#segno-adesso");
+  m.hidden = false;
+  m.style.left = posScala(c.costo);
+  testo("#k-adesso", `${fmt(c.costo, 3)} $`);
+  const min = s.riepilogo.costo_min;
+  const mm = $("#segno-minimo");
+  mm.hidden = min == null;
+  if (min != null) { mm.style.left = posScala(min); testo("#k-minimo", `${fmt(min, 3)} $`); }
+}
+$("#segno-video").style.left = posScala(0.975);
+(function tacche() {
+  const b = $("#binario");
+  for (let v = SCALA_MIN; v <= SCALA_MAX + 1e-9; v += 0.02) {
+    b.append(el("span", { class: "tacca", style: `left:${posScala(v)}`, text: fmt(v) }));
+  }
+})();
+
+function disegnaMercato(s, c, adesso) {
+  const nome = NOMI[s.asset];
+  if (!c) {
+    testo("#t-mercato", `${nome} Up or Down`);
+    testo("#orario", "Cerco il mercato in corso…");
+    testo("#conto", "—");
+    $("#barra-tempo").firstElementChild.style.width = "0%";
+    return;
+  }
+  testo("#t-mercato", `${nome} Up or Down`);
+  testo("#orario", `${ora(c.inizio_ts, false)} → ${ora(c.fine_ts, false)} (ora italiana)`);
+  const resto = c.fine_ts - adesso;
+  const tot = c.fine_ts - c.inizio_ts;
+  const mm = Math.floor(Math.max(0, resto) / 60), ss = Math.floor(Math.max(0, resto) % 60);
+  testo("#conto", resto > 0 ? `${mm}:${String(ss).padStart(2, "0")}` : "chiuso");
+  const perc = Math.min(100, Math.max(0, (1 - resto / tot) * 100));
+  const barra = $("#barra-tempo");
+  barra.firstElementChild.style.width = `${perc}%`;
+  barra.setAttribute("aria-valuenow", String(Math.round(perc)));
+}
+
+function righeLivelli(tbody, livelli) {
+  const max = Math.max(1, ...livelli.map((l) => l[1]));
+  tbody.replaceChildren(...livelli.map(([p, q]) => {
+    const barra = el("div", { class: "profondita", style: `width:${Math.max(2, q / max * 100)}%` });
+    return el("tr", {}, [
+      el("td", { text: `${fmt(p)} $` }),
+      el("td", { class: "dx", text: quote(q) }),
+      el("td", { class: "barra-cella" }, [barra]),
+    ]);
+  }));
+  if (!livelli.length) tbody.replaceChildren(el("tr", {}, [el("td", { colspan: "3", class: "muted", text: "Nessuno vende in questo momento" })]));
+}
+
+function disegnaBook(c) {
+  for (const lato of ["up", "down"]) {
+    testo(`#ask-${lato}`, c ? `${fmt(c[`ask_${lato}`])} $` : "—");
+    testo(`#qta-${lato}`, c ? quote(c[`qta_${lato}`]) : "—");
+    testo(`#bid-${lato}`, c && c[`bid_${lato}`] != null ? `${fmt(c[`bid_${lato}`])} $` : "—");
+    righeLivelli($(`#livelli-${lato}`), c ? c[`book_${lato}`] : []);
+  }
+  const sp = $("#specchio");
+  if (!c || c.bid_down == null) {
+    testo("#specchio", SPECCHIO_BASE);
+  } else {
+    sp.replaceChildren(
+      "I due lati sono collegati: Up in vendita a ",
+      el("b", { text: `${fmt(c.ask_up)} $` }),
+      " e Down comprato a ",
+      el("b", { text: `${fmt(c.bid_down)} $` }),
+      ` fanno ${fmt(c.ask_up + c.bid_down)} $. Chi vende Up a un prezzo è, di fatto, chi compra Down al prezzo che manca per arrivare a 1 $: per questo Up + Down in vendita costano quasi sempre 1,01 $ o più.`
+    );
+  }
+}
+
+/* ---------- grafico nel tempo */
+let geo = null; // geometria corrente, per il passaggio del mouse
+let indiceAttivo = null;
+
+function disegnaGrafico(punti, adesso) {
+  const svg = $("#grafico");
+  const W = Math.max(320, $("#area-grafico").clientWidth);
+  const H = 280, m = { l: 48, r: 14, t: 14, b: 28 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const x0 = adesso - minuti * 60, x1 = adesso;
+  const vis = punti.filter((p) => p[0] >= x0);
+  const valori = vis.flatMap((p) => [p[1], p[2]]);
+  let lo = Math.min(0.99, ...valori), hi = Math.max(1.035, ...valori);
+  lo = Math.floor(lo * 200) / 200 - 0.0025; hi = Math.ceil(hi * 200) / 200 + 0.0025;
+  const X = (t) => m.l + (t - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = (v) => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const parti = [];
+
+  // zona guadagno sotto 1,00 $
+  parti.push(`<rect class="zona-g" x="${m.l}" y="${Y(1)}" width="${W - m.l - m.r}" height="${Math.max(0, Y(lo) - Y(1))}"/>`);
+  // griglia orizzontale
+  const passo = (hi - lo) > 0.12 ? 0.04 : (hi - lo) > 0.06 ? 0.02 : 0.01;
+  for (let v = Math.ceil(lo / passo) * passo; v <= hi + 1e-9; v += passo) {
+    const y = Math.round(Y(v)) + 0.5;
+    const uno = Math.abs(v - 1) < 1e-9;
+    parti.push(`<line class="${uno ? "rif" : "griglia"}" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/>`);
+    parti.push(`<text class="tick" x="${m.l - 8}" y="${y + 4}" text-anchor="end">${fmt(v)}</text>`);
+  }
+  parti.push(`<text class="etichetta-zona" x="${m.l + 8}" y="${Math.min(Y(lo) - 6, Y(1) + 15)}">sotto 1,00 $: guadagno</text>`);
+  // asse del tempo
+  const passoT = minuti <= 5 ? 60 : minuti <= 15 ? 180 : 600;
+  for (let t = Math.ceil(x0 / passoT) * passoT; t <= x1; t += passoT) {
+    parti.push(`<text class="tick" x="${X(t)}" y="${H - 8}" text-anchor="middle">${ora(t, false)}</text>`);
+  }
+  parti.push(`<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${H - m.b + 0.5}" y2="${H - m.b + 0.5}"/>`);
+
+  // cambi di mercato
+  for (let i = 1; i < vis.length; i++) {
+    if (vis[i][3] !== vis[i - 1][3]) {
+      const x = Math.round(X(vis[i][0])) + 0.5;
+      parti.push(`<line class="cambio-mercato" x1="${x}" x2="${x}" y1="${m.t}" y2="${H - m.b}"/>`);
+    }
+  }
+  // linee a gradini, interrotte nei buchi
+  const percorso = (k) => {
+    let d = "", prec = null;
+    for (const p of vis) {
+      const x = X(p[0]).toFixed(1), y = Y(p[k]).toFixed(1);
+      d += !prec || p[0] - prec[0] > 6 ? `M${x},${y}` : `H${x}V${y}`;
+      prec = p;
+    }
+    return d;
+  };
+  if (vis.length) {
+    parti.push(`<path class="serie" stroke="var(--s2)" d="${percorso(1)}"/>`);
+    parti.push(`<path class="serie" stroke="var(--s1)" d="${percorso(2)}"/>`);
+  } else {
+    parti.push(`<text class="vuoto-grafico" x="${W / 2}" y="${H / 2}" text-anchor="middle">I punti compaiono qui al primo controllo</text>`);
+  }
+  parti.push(`<g id="strato-crocetta"></g>`);
+  parti.push(`<rect id="cattura" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`);
+  svg.innerHTML = parti.join("");
+  geo = { vis, X, Y, m, W, H };
+  if (indiceAttivo != null) mostraPunto(Math.min(indiceAttivo, vis.length - 1));
+  aggiornaTabellaGrafico(vis);
+}
+
+function mostraPunto(i) {
+  const g = $("#strato-crocetta"), sug = $("#sugg-grafico");
+  if (!geo || !geo.vis.length || i == null || i < 0) { g?.replaceChildren(); sug.hidden = true; return; }
+  indiceAttivo = i;
+  const p = geo.vis[i];
+  const x = Math.round(geo.X(p[0])) + 0.5;
+  g.replaceChildren(
+    el("svg:line", { class: "crocetta", x1: x, x2: x, y1: geo.m.t, y2: geo.H - geo.m.b }),
+    el("svg:circle", { cx: x, cy: geo.Y(p[1]), r: 4, fill: "var(--s2)", stroke: "var(--page)", "stroke-width": 2 }),
+    el("svg:circle", { cx: x, cy: geo.Y(p[2]), r: 4, fill: "var(--s1)", stroke: "var(--page)", "stroke-width": 2 }),
+  );
+  const riga = (col, val, nome) => el("div", { class: "riga" }, [
+    el("i", { class: "linea-chiave", style: `background:${col}` }), el("b", { text: `${val} $` }), el("span", { text: nome })]);
+  sug.replaceChildren(
+    el("div", { class: "quando", text: ora(p[0]) }),
+    riga("var(--s1)", fmt(p[2], 3), "Con commissioni"),
+    riga("var(--s2)", fmt(p[1]), "Solo prezzi"),
+  );
+  sug.hidden = false;
+  const larg = sug.offsetWidth;
+  const sx = x + 14 + larg > geo.W ? x - 14 - larg : x + 14;
+  sug.style.left = `${sx}px`;
+  sug.style.top = `${Math.max(0, geo.Y(Math.max(p[1], p[2])) - 20)}px`;
+}
+function indiceVicino(px) {
+  const v = geo.vis;
+  let a = 0, b = v.length - 1;
+  while (b - a > 1) { const c = (a + b) >> 1; if (geo.X(v[c][0]) < px) a = c; else b = c; }
+  return Math.abs(geo.X(v[a][0]) - px) <= Math.abs(geo.X(v[b][0]) - px) ? a : b;
+}
+const svgGrafico = $("#grafico");
+svgGrafico.addEventListener("pointermove", (e) => {
+  if (!geo || !geo.vis.length) return;
+  const r = svgGrafico.getBoundingClientRect();
+  const px = (e.clientX - r.left) * (geo.W / r.width);
+  if (px < geo.m.l - 10) return mostraPunto(null);
+  mostraPunto(indiceVicino(px));
+});
+svgGrafico.addEventListener("pointerleave", () => { indiceAttivo = null; mostraPunto(null); });
+svgGrafico.addEventListener("focus", () => { if (geo?.vis.length) mostraPunto(geo.vis.length - 1); });
+svgGrafico.addEventListener("blur", () => { indiceAttivo = null; mostraPunto(null); });
+svgGrafico.addEventListener("keydown", (e) => {
+  if (!geo?.vis.length) return;
+  const n = geo.vis.length;
+  let i = indiceAttivo ?? n - 1;
+  if (e.key === "ArrowLeft") i = Math.max(0, i - 1);
+  else if (e.key === "ArrowRight") i = Math.min(n - 1, i + 1);
+  else if (e.key === "Home") i = 0;
+  else if (e.key === "End") i = n - 1;
+  else if (e.key === "Escape") { indiceAttivo = null; return mostraPunto(null); }
+  else return;
+  e.preventDefault();
+  mostraPunto(i);
+});
+
+function aggiornaTabellaGrafico(vis) {
+  if (!$("#dati-grafico").open) return;
+  const righe = vis.slice(-30).reverse().map((p) => el("tr", {}, [
+    el("td", { text: ora(p[0]) }), el("td", { class: "dx", text: `${fmt(p[1])} $` }), el("td", { class: "dx", text: `${fmt(p[2], 3)} $` })]));
+  $("#tabella-grafico").replaceChildren(...righe);
+}
+$("#dati-grafico").addEventListener("toggle", () => ultimo && aggiornaTabellaGrafico(ultimo.storico.filter((p) => p[0] >= ultimo.ora - minuti * 60)));
+
+/* ---------- istogramma */
+let firmaIsto = "";
+function disegnaIstogramma(isto) {
+  const W = Math.max(300, $("#area-isto").clientWidth);
+  const firma = JSON.stringify(isto) + W;
+  if (firma === firmaIsto) return;
+  firmaIsto = firma;
+  const svg = $("#istogramma");
+  const H = 220, m = { l: 8, r: 8, t: 26, b: 30 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const chiavi = Object.keys(isto).map(Number);
+  const tot = Object.values(isto).reduce((a, b) => a + b, 0);
+  if (!tot) {
+    svg.innerHTML = `<text class="vuoto-grafico" x="${W / 2}" y="${H / 2}" text-anchor="middle">Nessun controllo ancora</text>`;
+    return;
+  }
+  const da = Math.round(Math.min(0.99, ...chiavi) * 100), a = Math.round(Math.max(1.03, ...chiavi) * 100);
+  const cent = []; for (let k = da; k <= a; k++) cent.push(k);
+  const val = cent.map((k) => isto[(k / 100).toFixed(2)] || 0);
+  const maxV = Math.max(...val);
+  const fascia = (W - m.l - m.r) / cent.length;
+  const larg = Math.min(24, fascia * 0.62);
+  const Yh = (n) => (n / maxV) * (H - m.t - m.b);
+  const base = H - m.b;
+  svg.replaceChildren();
+  // linea 1,00 $
+  const iUno = cent.indexOf(100);
+  const xUno = Math.round(m.l + iUno * fascia) + 0.5;
+  svg.append(el("svg:line", { class: "rif", x1: xUno, x2: xUno, y1: m.t - 14, y2: base }));
+  svg.append(el("svg:text", { class: "tick", x: xUno - 6, y: m.t - 4, "text-anchor": "end", text: "guadagno" }));
+  svg.append(el("svg:text", { class: "tick", x: xUno + 6, y: m.t - 4, text: "perdita" }));
+  const passoEt = cent.length > 14 ? 2 : 1;
+  cent.forEach((k, i) => {
+    const n = val[i], cx = m.l + fascia * (i + 0.5), h = Yh(n), x = cx - larg / 2;
+    const g = el("svg:g", { class: "barra-isto", tabindex: n ? "0" : "-1", role: "img",
+      "aria-label": `${fmt(k / 100)} dollari: ${fmt(n / tot * 100, 1)}% dei controlli` });
+    g.append(el("svg:rect", { class: "colpo", x: m.l + fascia * i, y: m.t, width: fascia, height: base - m.t }));
+    if (n) {
+      const r = Math.min(4, h, larg / 2);
+      g.append(el("svg:path", { class: "colonna", fill: "var(--s2)",
+        d: `M${x},${base}V${base - h + r}Q${x},${base - h} ${x + r},${base - h}H${x + larg - r}Q${x + larg},${base - h} ${x + larg},${base - h + r}V${base}Z` }));
+    }
+    if (n && (n === maxV || k < 100)) {
+      g.append(el("svg:text", { class: "tick", x: cx, y: base - h - 6, "text-anchor": "middle", text: `${fmt(n / tot * 100, 0)}%` }));
+    }
+    if (i % passoEt === 0) g.append(el("svg:text", { class: "tick", x: cx, y: H - 10, "text-anchor": "middle", text: fmt(k / 100) }));
+    const mostra = () => {
+      const sug = $("#sugg-isto");
+      sug.replaceChildren(
+        el("div", { class: "quando", text: `Prezzi Up + Down = ${fmt(k / 100)} $` }),
+        el("div", { class: "riga" }, [el("b", { text: `${fmt(n / tot * 100, 1)}%` }), el("span", { text: `${quote(n)} controlli` })]));
+      sug.hidden = false;
+      const sw = sug.offsetWidth;
+      sug.style.left = `${Math.min(W - sw, Math.max(0, cx - sw / 2))}px`;
+      sug.style.top = `${Math.max(0, base - h - 70)}px`;
+    };
+    const nascondi = () => { $("#sugg-isto").hidden = true; };
+    g.addEventListener("pointerenter", mostra); g.addEventListener("focus", mostra);
+    g.addEventListener("pointerleave", nascondi); g.addEventListener("blur", nascondi);
+    svg.append(g);
+  });
+  svg.append(el("svg:line", { class: "base", x1: m.l, x2: W - m.r, y1: base + 0.5, y2: base + 0.5 }));
+}
+
+/* ---------- portafoglio virtuale */
+const euro = (x) => `${fmt(x)} €`;
+const dollari = (x) => `${fmt(x)} $`;
+const conSegno = (x, unita) => `${x > 0.004 ? "+" : x < -0.004 ? "−" : ""}${fmt(Math.abs(x))} ${unita}`;
+const classeSegno = (x) => (x > 0.004 ? "positivo" : x < -0.004 ? "negativo" : "");
+function nomeMercato(a) {
+  return `${NOMI[a.asset] ?? a.asset} ${a.durata === "15m" ? "15 min" : "5 min"}, ${ora(a.inizio_ts, false)}–${ora(a.fine_ts, false)}`;
+}
+function cellaSegno(x, unita = "$") {
+  return el("td", { class: `dx ${classeSegno(x)}`, text: conSegno(x, unita) });
+}
+function impostaSegno(sel, x, unita) {
+  const n = $(sel);
+  testo(sel, conSegno(x, unita));
+  n.className = classeSegno(x);
+}
+
+function disegnaPortafoglio(s) {
+  const p = s.sim;
+  if (!p) return;
+  const cfg = p.config;
+  $("#avviso-salva").hidden = p.salvataggio_ok !== false;
+  testo("#p-valore", euro(p.valore_eur));
+  const d = p.risultato_eur, pct = d / p.capitale_eur * 100;
+  const segno = d > 0.004 ? "piu" : d < -0.004 ? "meno" : "zero";
+  const delta = $("#p-delta");
+  const frase = `${conSegno(d, "€")} (${conSegno(pct, "%").replace(" %", "%")}) dall'inizio`;
+  if (delta.dataset.segno !== segno || delta.textContent !== frase) {
+    delta.dataset.segno = segno;
+    const figli = [el("span", { text: frase })];
+    if (segno !== "zero") figli.unshift(icona(segno === "piu" ? "i-su" : "i-giu"));
+    delta.replaceChildren(...figli);
+  }
+  testo("#p-cassa", `${dollari(p.cassa_usd)} (${euro(p.cassa_usd * p.tasso)})`);
+  testo("#p-gioco", dollari(p.in_gioco_usd));
+  testo("#p-chiusi", p.mercati_chiusi
+    ? `${p.mercati_chiusi}: ${p.vinti} in guadagno, ${p.persi} in perdita`
+    : "ancora nessuno");
+  impostaSegno("#p-coppie", p.da_coppie_eur, "€");
+  impostaSegno("#p-scoperte", p.da_scoperte_eur, "€");
+  testo("#p-comm", euro(p.commissioni_eur));
+  testo("#azzera", `Ricomincia da ${fmt(p.capitale_eur, 0)} €`);
+
+  const regole = $("#p-regole");
+  const firmaRegole = JSON.stringify([cfg, p.tasso_fonte]);
+  if (regole.dataset.firma !== firmaRegole) {
+    regole.dataset.firma = firmaRegole;
+    const copertura = cfg.copri_sempre
+      ? [" Se a ", el("b", { text: `${cfg.copertura_ultimi_secondi} secondi` }),
+         " dalla fine la coppia non è completa, compra l'altro lato al prezzo che c'è: ogni mercato finisce con Up e Down insieme, in guadagno o in perdita, ma senza scommessa."]
+      : [" Se l'altro lato non scende abbastanza, il primo resta una scommessa."];
+    regole.replaceChildren(
+      "Regole, come nel video: compra il lato che si vende a ", el("b", { text: `${fmt(cfg.primo_lato_max)} $` }),
+      " o meno, poi l'altro quando la coppia costa al massimo ", el("b", { text: `${fmt(cfg.coppia_max)} $` }),
+      " (commissioni a parte).", ...copertura,
+      ` Al massimo ${fmt(cfg.spesa_max_per_mercato_usd, 0)} $ per mercato, niente nuovi ingressi negli ultimi ${secondiStop(cfg)} secondi. ` +
+      `Capitale: ${euro(p.capitale_eur)} = ${dollari(p.capitale_usd)}, cambio ${p.tasso_fonte}. ` +
+      "Compra ai prezzi in vendita veri, ma senza la concorrenza degli altri bot: nella realtà andrebbe peggio. Le regole si cambiano qui sotto."
+    );
+  }
+  disegnaAperta(s, p, cfg);
+  disegnaAndamento(p.andamento, p.capitale_eur, s.ora);
+  disegnaChiusi(p.chiusi);
+  disegnaOperazioni(p.operazioni);
+}
+
+// Secondi prima della fine in cui non apre nuove posizioni.
+function secondiStop(cfg) {
+  return cfg.copri_sempre
+    ? Math.max(cfg.no_ingresso_ultimi_secondi, cfg.copertura_ultimi_secondi)
+    : cfg.no_ingresso_ultimi_secondi;
+}
+
+function disegnaAperta(s, p, cfg) {
+  const c = s.ultimo;
+  const box = $("#p-aperta");
+  const parti = [];
+  const corrente = c ? p.aperte.find((a) => a.slug === c.slug) : null;
+  if (!c) {
+    parti.push(el("p", { class: "muted", text: "Aspetto i prezzi del mercato in corso." }));
+  } else if (!corrente) {
+    parti.push(el("p", { text: `${nomeMercato(c)}: nessuna operazione.` }));
+    const resto = c.fine_ts - s.ora;
+    parti.push(el("p", { class: "muted", text: resto <= secondiStop(cfg)
+      ? `Mancano meno di ${secondiStop(cfg)} secondi: niente nuovi ingressi fino al prossimo mercato.`
+      : `Compra appena Up o Down si vende a ${fmt(cfg.primo_lato_max)} $ o meno. Adesso: Up ${dollari(c.ask_up)}, Down ${dollari(c.ask_down)}.` }));
+  } else {
+    const a = corrente;
+    parti.push(el("p", { text: nomeMercato(a) }));
+    const riga = (nome, q, medio) => el("tr", {}, [
+      el("td", { text: nome }), el("td", { class: "dx", text: fmt(q) }),
+      el("td", { class: "dx", text: medio == null ? "—" : dollari(medio) })]);
+    parti.push(el("table", {}, [
+      el("thead", {}, [el("tr", {}, [el("th", { text: "Lato" }), el("th", { class: "dx", text: "Quote" }), el("th", { class: "dx", text: "Prezzo medio" })])]),
+      el("tbody", {}, [riga("Up", a.quote_up, a.medio_up), riga("Down", a.quote_down, a.medio_down)]),
+    ]));
+    const se = (lato, x) => el("span", { class: classeSegno(x) }, [
+      icona(x >= 0 ? "i-su" : "i-giu"), `Se vince ${lato}: ${conSegno(x, "$")}`]);
+    parti.push(el("p", { class: "se" }, [se("Up", a.se_vince_up), se("Down", a.se_vince_down)]));
+    const coperta = a.coperte >= 0.01 ? " Completata con la copertura di fine mercato." : "";
+    const nome = (l) => (l === "up" ? "Up" : "Down");
+    const altro = a.primo === "up" ? "down" : "up";
+    const qPrimo = a.primo === "up" ? a.quote_up : a.quote_down;
+    const qAltro = a.primo === "up" ? a.quote_down : a.quote_up;
+    if (Math.abs(a.quote_up - a.quote_down) < 0.01) {
+      parti.push(el("p", { class: "muted", text: `Coppia completa: comunque vada, incassa 1 $ per ogni coppia.${coperta}` }));
+    } else if (a.primo && qAltro > qPrimo) {
+      parti.push(el("p", { class: "muted", text:
+        `Coppia completa, con ${fmt(qAltro - qPrimo)} quote di ${nome(altro)} in più: Polymarket vende almeno 5 quote alla volta.${coperta}` }));
+    } else if (a.primo) {
+      const medio = a.primo === "up" ? a.medio_up : a.medio_down;
+      const limite = cfg.coppia_max - medio;
+      const resto = a.fine_ts - s.ora;
+      const ask = c[`ask_${altro}`];
+      let testoAttesa;
+      if (cfg.copri_sempre && resto <= cfg.copertura_ultimi_secondi) {
+        testoAttesa = ask == null
+          ? `Copertura: compro ${nome(altro)} appena qualcuno lo vende (adesso nessuno).`
+          : `Copertura: compro ${nome(altro)} al prezzo che c'è (adesso ${dollari(ask)}).`;
+      } else {
+        testoAttesa = `Per completare la coppia serve ${nome(altro)} a ${dollari(limite)} o meno (adesso ${dollari(ask)}). ` +
+          (cfg.copri_sempre
+            ? `Se non succede, a ${cfg.copertura_ultimi_secondi} secondi dalla fine lo compra comunque al prezzo che c'è.`
+            : `Finché non succede è una scommessa su ${nome(a.primo)}.`);
+      }
+      parti.push(el("p", { class: "muted", text: testoAttesa }));
+    }
+  }
+  const altre = p.aperte.filter((a) => !c || a.slug !== c.slug);
+  if (altre.length) {
+    parti.push(el("p", { class: "muted", text: `In attesa del risultato: ${altre.map(nomeMercato).join("; ")}.` }));
+  }
+  box.replaceChildren(...parti);
+}
+
+let geoAnd = null;
+function disegnaAndamento(punti, capitale, adesso) {
+  const svg = $("#andamento");
+  const W = Math.max(300, $("#area-andamento").clientWidth);
+  const H = 190, m = { l: 74, r: 16, t: 14, b: 26 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const vals = punti.map((p) => p[1]);
+  let lo = Math.min(capitale, ...vals), hi = Math.max(capitale, ...vals);
+  const pad = Math.max(2, (hi - lo) * 0.15);
+  lo -= pad; hi += pad;
+  const x0 = punti.length ? punti[0][0] : adesso - 60, x1 = Math.max(adesso, x0 + 60);
+  const X = (t) => m.l + (t - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = (v) => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const parti = [];
+  for (const v of [hi - pad * 0.5, capitale, lo + pad * 0.5]) {
+    const y = Math.round(Y(v)) + 0.5;
+    const rif = v === capitale;
+    parti.push(`<line class="${rif ? "rif" : "griglia"}" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/>`);
+    parti.push(`<text class="tick" x="${m.l - 8}" y="${y + 4}" text-anchor="end">${euro(v)}</text>`);
+  }
+  parti.push(`<text class="tick" x="${m.l}" y="${H - 7}">${ora(x0, false)}</text>`);
+  parti.push(`<text class="tick" x="${W - m.r}" y="${H - 7}" text-anchor="end">adesso</text>`);
+  if (punti.length) {
+    let d = "";
+    punti.forEach((p, i) => { d += i ? `H${X(p[0]).toFixed(1)}V${Y(p[1]).toFixed(1)}` : `M${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`; });
+    const ultimoV = punti[punti.length - 1][1];
+    d += `H${X(x1).toFixed(1)}`;
+    parti.push(`<path class="serie" stroke="var(--s7)" d="${d}"/>`);
+    parti.push(`<circle cx="${X(x1)}" cy="${Y(ultimoV)}" r="4" fill="var(--s7)" stroke="var(--page)" stroke-width="2"/>`);
+  }
+  if (punti.length < 2) {
+    parti.push(`<text class="vuoto-grafico" x="${(m.l + W - m.r) / 2}" y="${Y(capitale) - 12}" text-anchor="middle">${W < 560 ? "Si muove quando chiude un mercato" : "La linea si muove quando chiude il primo mercato con operazioni"}</text>`);
+  }
+  parti.push(`<g id="strato-and"></g>`);
+  svg.innerHTML = parti.join("");
+  geoAnd = { punti, X, Y, m, W, H };
+}
+function mostraAndamento(i) {
+  const g = $("#strato-and"), sug = $("#sugg-andamento");
+  if (!geoAnd || i == null || !geoAnd.punti.length) { g?.replaceChildren(); sug.hidden = true; return; }
+  const p = geoAnd.punti[i];
+  const x = Math.round(geoAnd.X(p[0])) + 0.5;
+  g.replaceChildren(
+    el("svg:line", { class: "crocetta", x1: x, x2: x, y1: geoAnd.m.t, y2: geoAnd.H - geoAnd.m.b }),
+    el("svg:circle", { cx: x, cy: geoAnd.Y(p[1]), r: 4, fill: "var(--s7)", stroke: "var(--page)", "stroke-width": 2 }));
+  sug.replaceChildren(el("div", { class: "quando", text: i === 0 ? `${ora(p[0])} · inizio` : `${ora(p[0])} · dopo un mercato chiuso` }),
+    el("div", { class: "riga" }, [el("i", { class: "linea-chiave", style: "background:var(--s7)" }), el("b", { text: euro(p[1]) }), el("span", { text: "Valore" })]));
+  sug.hidden = false;
+  const sw = sug.offsetWidth;
+  sug.style.left = `${x + 14 + sw > geoAnd.W ? x - 14 - sw : x + 14}px`;
+  sug.style.top = `${Math.max(0, geoAnd.Y(p[1]) - 30)}px`;
+}
+const svgAnd = $("#andamento");
+svgAnd.addEventListener("pointermove", (e) => {
+  if (!geoAnd?.punti.length) return;
+  const r = svgAnd.getBoundingClientRect();
+  const px = (e.clientX - r.left) * (geoAnd.W / r.width);
+  let best = 0;
+  geoAnd.punti.forEach((p, i) => { if (Math.abs(geoAnd.X(p[0]) - px) < Math.abs(geoAnd.X(geoAnd.punti[best][0]) - px)) best = i; });
+  mostraAndamento(best);
+});
+svgAnd.addEventListener("pointerleave", () => mostraAndamento(null));
+svgAnd.addEventListener("focus", () => geoAnd?.punti.length && mostraAndamento(geoAnd.punti.length - 1));
+svgAnd.addEventListener("blur", () => mostraAndamento(null));
+
+let firmaChiusi = null;
+function disegnaChiusi(chiusi) {
+  const firma = JSON.stringify(chiusi);
+  if (firma === firmaChiusi) return;
+  firmaChiusi = firma;
+  const box = $("#p-chiusi-tabella");
+  if (!chiusi.length) {
+    box.replaceChildren(el("p", { class: "muted", text: "Nessun mercato chiuso con operazioni. Il risultato arriva circa 30 secondi dopo la fine di ogni mercato." }));
+    return;
+  }
+  const testa = el("tr", {}, ["Mercato", "Ha vinto", "Coppie", "Di cui coperte a fine", "Senza coppia", "Speso", "Incassato", "Risultato"]
+    .map((t, i) => el("th", { class: i > 1 ? "dx" : "", text: t })));
+  const righe = chiusi.map((r) => el("tr", {}, [
+    el("td", { text: nomeMercato(r) }),
+    el("td", { text: r.vincitore === "up" ? "Up" : "Down" }),
+    el("td", { class: "dx", text: fmt(r.coppie) }),
+    el("td", { class: "dx", text: r.coperte >= 0.01 ? fmt(r.coperte) : "—" }),
+    el("td", { class: "dx", text: r.scoperte >= 0.01 ? `${fmt(r.scoperte)} ${r.lato_scoperto === "up" ? "Up" : "Down"}` : "—" }),
+    el("td", { class: "dx", text: dollari(r.speso) }),
+    el("td", { class: "dx", text: dollari(r.incassato) }),
+    cellaSegno(r.risultato),
+  ]));
+  box.replaceChildren(el("div", { class: "scorri" }, [el("table", {}, [el("thead", {}, [testa]), el("tbody", {}, righe)])]),
+    el("p", { class: "specchio", text: "Importi in dollari (USDC), la moneta di Polymarket." }));
+}
+
+let firmaOp = null;
+function disegnaOperazioni(ops) {
+  const firma = JSON.stringify(ops);
+  if (firma === firmaOp) return;
+  firmaOp = firma;
+  const box = $("#p-operazioni");
+  if (!ops.length) { box.replaceChildren(el("p", { class: "muted", text: "Ancora nessuna operazione." })); return; }
+  const testa = el("tr", {}, ["Ora", "Moneta", "Compra", "Fase", "Quote", "Prezzo", "Commissione", "Totale"]
+    .map((t, i) => el("th", { class: i > 3 ? "dx" : "", text: t })));
+  const righe = ops.map((o) => el("tr", {}, [
+    el("td", { text: ora(o.t) }),
+    el("td", { text: NOMI[o.asset] ?? o.asset }),
+    el("td", { text: o.lato === "up" ? "Up" : "Down" }),
+    el("td", { text: o.fase }),
+    el("td", { class: "dx", text: fmt(o.quote) }),
+    el("td", { class: "dx", text: dollari(o.prezzo) }),
+    el("td", { class: "dx", text: `${fmt(o.comm, 3)} $` }),
+    el("td", { class: "dx", text: dollari(o.totale) }),
+  ]));
+  box.replaceChildren(el("div", { class: "scorri" }, [el("table", {}, [el("thead", {}, [testa]), el("tbody", {}, righe)])]));
+}
+
+$("#azzera").addEventListener("click", async (e) => {
+  const st = Motore.stato;
+  if (!st) return;
+  const cap = st.sim.cfg.capitale_eur;
+  if (!confirm(`Ricominciare da ${fmt(cap, 0)} € virtuali? Le operazioni simulate fatte finora vengono cancellate.`)) return;
+  const b = e.currentTarget;
+  b.disabled = true;
+  try {
+    await st.azzeraPortafoglio();
+  } finally {
+    b.disabled = false;
+    aggiorna();
+  }
+});
+
+/* ---------- regole modificabili */
+const CAMPI_REGOLE = ["capitale_eur", "spesa_max_per_mercato_usd", "primo_lato_max", "coppia_max",
+  "copertura_ultimi_secondi", "no_ingresso_ultimi_secondi"];
+function riempiRegole() {
+  const cfg = Motore.stato?.sim.cfg;
+  if (!cfg) return;
+  const f = $("#form-regole");
+  for (const k of CAMPI_REGOLE) f.elements[k].value = String(cfg[k]);
+  f.elements.copri_sempre.checked = cfg.copri_sempre;
+}
+$("#box-regole").addEventListener("toggle", (e) => { if (e.currentTarget.open) { riempiRegole(); testo("#esito-regole", ""); } });
+$("#form-regole").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const st = Motore.stato;
+  if (!st) return;
+  const f = e.currentTarget;
+  const nuove = { copri_sempre: f.elements.copri_sempre.checked };
+  for (const k of CAMPI_REGOLE) nuove[k] = Number(String(f.elements[k].value).replace(",", "."));
+  const errore = st.sim.impostaRegole(nuove);
+  const out = $("#esito-regole");
+  out.className = errore ? "negativo" : "positivo";
+  out.textContent = errore
+    ? `Non salvato: ${errore}.`
+    : (nuove.capitale_eur !== st.sim.p.capitale_eur
+      ? "Salvate. Il nuovo capitale vale quando premi «Ricomincia»."
+      : "Salvate: valgono da subito.");
+  aggiorna();
+});
+$("#regole-base").addEventListener("click", () => {
+  const f = $("#form-regole"), b = Motore.REGOLE_BASE;
+  for (const k of CAMPI_REGOLE) f.elements[k].value = String(b[k]);
+  f.elements.copri_sempre.checked = b.copri_sempre;
+  testo("#esito-regole", "Valori di partenza: premi Salva per usarli.");
+  $("#esito-regole").className = "muted";
+});
+
+/* ---------- schermo acceso (telefono) */
+let bloccoSchermo = null;
+const bottoneSchermo = $("#schermo");
+if (!("wakeLock" in navigator)) bottoneSchermo.hidden = true;
+async function tieniAcceso(vuoi) {
+  try {
+    if (vuoi) {
+      bloccoSchermo = await navigator.wakeLock.request("screen");
+      bloccoSchermo.addEventListener("release", () => { if (document.visibilityState === "visible") segnaSchermo(); });
+    } else {
+      await bloccoSchermo?.release();
+      bloccoSchermo = null;
+    }
+  } catch {
+    bloccoSchermo = null;
+  }
+  segnaSchermo();
+}
+function segnaSchermo() {
+  const acceso = !!bloccoSchermo && !bloccoSchermo.released;
+  bottoneSchermo.setAttribute("aria-pressed", String(acceso));
+  bottoneSchermo.textContent = acceso ? "Schermo sempre acceso: sì" : "Tieni lo schermo acceso";
+}
+bottoneSchermo.addEventListener("click", () => tieniAcceso(!(bloccoSchermo && !bloccoSchermo.released)));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && bottoneSchermo.getAttribute("aria-pressed") === "true") tieniAcceso(true);
+});
+
+/* ---------- numeri, occasioni, registro */
+function disegnaNumeri(r, adesso) {
+  testo("#n-durata", durataTesto(adesso - r.avvio));
+  testo("#n-controlli", quote(r.campioni));
+  testo("#n-mercati", quote(r.mercati));
+  testo("#n-sotto", r.campioni ? `${quote(r.sotto_uno)} (${fmt(r.sotto_uno / r.campioni * 100, 1)}%)` : "—");
+  testo("#n-min", r.somma_min != null ? `${fmt(r.somma_min)} $` : "—");
+  testo("#n-costo-min", r.costo_min != null ? `${fmt(r.costo_min, 3)} $` : "—");
+  testo("#n-errori", quote(r.errori));
+}
+
+let firmaOcc = null;
+function disegnaOccasioni(ep) {
+  const firma = JSON.stringify(ep);
+  if (firma === firmaOcc) return;
+  firmaOcc = firma;
+  const box = $("#occasioni");
+  if (!ep.length) {
+    box.replaceChildren(el("div", { class: "vuoto" }, [icona("i-vuoto"), el("div", {}, [
+      el("p", { text: "Nessuna occasione finora." }),
+      el("p", { text: "È il risultato normale: compare qui solo se una coppia scende sotto 1,00 $ commissioni comprese." }),
+    ])]));
+    return;
+  }
+  const testa = el("tr", {}, ["Ora", "Durata", "Up", "Down", "Costo con commissioni", "Coppie", "Profitto teorico"]
+    .map((t, i) => el("th", { class: i > 1 ? "dx" : "", text: t })));
+  const righe = [...ep].reverse().map((e) => el("tr", {}, [
+    el("td", { text: ora(e.inizio) }),
+    el("td", { text: `~${Math.max(1, Math.round(e.fine - e.inizio))} s` }),
+    el("td", { class: "dx", text: `${fmt(e.ask_up)} $` }),
+    el("td", { class: "dx", text: `${fmt(e.ask_down)} $` }),
+    el("td", { class: "dx", text: `${fmt(e.costo_min, 3)} $` }),
+    el("td", { class: "dx", text: quote(e.coppie_max) }),
+    el("td", { class: "dx buono", text: `+${fmt(e.profitto_max)} $` }),
+  ]));
+  const totale = ep.reduce((a, e) => a + e.profitto_max, 0);
+  box.replaceChildren(
+    el("div", { class: "scorri" }, [el("table", {}, [el("thead", {}, [testa]), el("tbody", {}, righe)])]),
+    el("p", { class: "specchio", text: `Profitto teorico totale: ${fmt(totale)} $, solo se le avessi prese tutte, per intero, prima di chiunque altro.` }),
+  );
+}
+
+function disegnaRegistro(righe) {
+  const ol = $("#registro");
+  const firma = righe.join("\n");
+  if (ol.dataset.firma === firma) return;
+  ol.dataset.firma = firma;
+  ol.replaceChildren(...[...righe].reverse().map((r) => el("li", { text: r })));
+  if (!righe.length) ol.replaceChildren(el("li", { text: "Ancora niente." }));
+}
+
+new ResizeObserver(() => { if (ultimo) { firmaIsto = ""; disegnaGrafico(ultimo.storico, ultimo.ora); disegnaIstogramma(ultimo.riepilogo.istogramma); } })
+  .observe($("#area-grafico"));
+
+Motore.avvia();
+aggiorna();
+setInterval(aggiorna, 1000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") aggiorna(); });
+</script>
+</body>
+</html>
