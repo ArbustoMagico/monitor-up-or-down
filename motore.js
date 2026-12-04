@@ -536,6 +536,7 @@ const Motore = (() => {
       if (!this.p) return null;
       const p = this.p, tasso = p.tasso, valore = this.valoreUsd(), chiusi = p.chiusi;
       const somma = (f) => chiusi.reduce((a, c) => a + f(c), 0);
+      const riassunto = riassuntoChiusi(chiusi);
       return {
         config: this.cfg, creato: p.creato, tasso, tasso_fonte: p.tasso_fonte,
         capitale_eur: p.capitale_eur, capitale_usd: p.capitale_usd, cassa_usd: p.cassa_usd,
@@ -549,6 +550,7 @@ const Motore = (() => {
         da_scoperte_eur: somma((c) => c.da_scoperte) * tasso,
         commissioni_eur: somma((c) => c.commissioni) * tasso,
         coperti: chiusi.filter((c) => c.scoperte < 0.01).length,
+        statistiche: riassunto[0], per_giorno: riassunto[1].slice(0, 60),
         aperte: Object.values(p.aperte).map((pos) => {
           const speso = costoLato(pos.up) + costoLato(pos.down);
           return {
@@ -566,6 +568,38 @@ const Motore = (() => {
         salvataggio_ok: this.salvataggioOk,
       };
     }
+  }
+
+  /* Statistiche su TUTTI i mercati chiusi e risultato giorno per giorno (ora del browser),
+     come riassunto_chiusi() in simulazione.py. Chi aspetta il vincitore non conta come vinto o perso. */
+  function riassuntoChiusi(chiusi) {
+    const finiti = chiusi.filter((c) => !c.in_attesa);
+    const vinti = finiti.filter((c) => c.risultato > 0).map((c) => c.risultato);
+    const persi = finiti.filter((c) => c.risultato < 0).map((c) => c.risultato);
+    const somma = (a) => a.reduce((x, y) => x + y, 0);
+    const stat = {
+      finiti: finiti.length, vinti: vinti.length, persi: persi.length,
+      pari: finiti.length - vinti.length - persi.length,
+      somma_vinti_usd: somma(vinti), somma_persi_usd: somma(persi),
+      migliore_usd: vinti.length ? Math.max(...vinti) : null,
+      peggiore_usd: persi.length ? Math.min(...persi) : null,
+      persi_scoperti: finiti.filter((c) => c.risultato < 0 && (c.scoperte || 0) >= 0.01).length,
+    };
+    const giorni = new Map();
+    const due = (n) => String(n).padStart(2, "0");
+    for (const c of chiusi) {
+      const t = new Date(c.fine_ts * 1000);
+      const g = `${t.getFullYear()}-${due(t.getMonth() + 1)}-${due(t.getDate())}`;
+      if (!giorni.has(g)) giorni.set(g, { giorno: g, mercati: 0, vinti: 0, persi: 0, in_attesa: 0, risultato_usd: 0 });
+      const d = giorni.get(g);
+      d.mercati += 1;
+      if (c.in_attesa) { d.in_attesa += 1; continue; }
+      d.risultato_usd += c.risultato;
+      if (c.risultato > 0) d.vinti += 1;
+      else if (c.risultato < 0) d.persi += 1;
+    }
+    const perGiorno = [...giorni.values()].sort((a, b) => (a.giorno < b.giorno ? 1 : -1));
+    return [stat, perGiorno];
   }
 
   /* ---------------------------------------------------------------- stato (come interfaccia.py) */
@@ -735,6 +769,6 @@ const Motore = (() => {
     get stato() { return stato; },
     get inAttesa() { return inAttesa; },
     adesso,
-    _test: { commissione, coppieConvenienti, Simulatore, valorePosizione },
+    _test: { commissione, coppieConvenienti, Simulatore, valorePosizione, riassuntoChiusi },
   };
 })();

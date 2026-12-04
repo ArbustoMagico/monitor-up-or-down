@@ -2,155 +2,342 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Monitor di sola lettura dei mercati Up or Down di Polymarket, con un portafoglio virtuale da 1000 € che simula la strategia Up + Down. Nessun ordine vero.">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='11.5' fill='white' stroke='%23191919' stroke-width='1.5'/%3E%3Cpath d='M13 1.5a11.5 11.5 0 0 1 11.5 11.5H1.5A11.5 11.5 0 0 1 13 1.5Z' fill='%23257de0'/%3E%3C/svg%3E">
-<title>Monitor Up or Down · simulazione</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Testa o Croce: un bot con 1.000 € finti prova la strategia «compra Up + Down» sui mercati di pochi minuti di Polymarket, con prezzi e commissioni veri. Nessun ordine vero.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3efe8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='11.5' fill='%23f3efe8' stroke='%23121316' stroke-width='1.6'/%3E%3Cpath d='M13 1.5a11.5 11.5 0 0 0 0 23Z' fill='%23121316'/%3E%3C/svg%3E">
+<link rel="preload" href="font/antonio.woff2" as="font" type="font/woff2" crossorigin>
+<title>Testa o Croce · simulazione</title>
 <style>
+@font-face {
+  font-family: "Antonio";
+  src: url("font/antonio.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@property --riempi { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
 :root {
   color-scheme: light;
-  --page: #ffffff;
-  --surface-2: #f4f4f3;
-  --ink: #191919;
-  --ink-2: #5f5f5f;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --hair: rgba(11, 11, 11, .10);
-  --s1: #257de0;            /* serie 1: costo con commissioni */
-  --s2: #f47230;            /* serie 2: solo prezzi */
-  --good: #0aac23;
-  --good-ink: #006c10;
-  --good-wash: rgba(10, 172, 35, .10);
-  --warn: #fbb315;
-  --bad: #dc3c3d;
-  --bad-ink: #b3261e;
-  --depth: rgba(37, 125, 224, .14);
-  --focus: #257de0;
-  --s7: #6a4ce2;            /* valore del portafoglio */
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  /* giorno: carta color sabbia, inchiostro scuro */
+  --page: #f3efe8;
+  --surface: #e9e3d8;
+  --raised: #fbf9f5;
+  --ink: #121316;
+  --ink-2: #5d5750;
+  --hair: rgba(18, 19, 22, .12);
+  --hair-2: rgba(18, 19, 22, .26);
+  --accent: #7a6547;
+  --s1: #121316;            /* costo della coppia con commissioni */
+  --s2: #8b857e;            /* solo prezzi */
+  --s7: #7a6547;            /* valore del portafoglio */
+  --good: #0f7a3e;
+  --good-wash: rgba(15, 122, 62, .12);
+  --bad: #b3261e;
+  --warn: #9a6a00;
+  --depth: rgba(122, 101, 71, .22);
+  --focus: #121316;
+  --tab-bg: rgba(243, 239, 232, .96);
+  /* il palco resta scuro anche di giorno, come uno schermo */
+  --void: #0a0a0a;
+  --slate: #1e2026;
+  --mist: #2a2f39;
+  --fog: #5a6472;
+  --dusk: #8b857e;
+  --sand: #c7b9a6;
+  --white: #f4f2ee;
+  --p-good: #4cc77f;
+  --p-bad: #ff6f61;
+  --display: "Antonio", "Arial Narrow", sans-serif;
+  --font: system-ui, "Segoe UI", Roboto, -apple-system, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --alto: 59px;             /* altezza della barra in alto (telefono) */
+  --basso: 60px;            /* altezza delle schede in basso (telefono) */
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #191919;
-    --surface-2: #232323;
-    --ink: #efefef;
-    --ink-2: #a3a3a3;
-    --grid: #303030;
-    --axis: #474747;
-    --hair: rgba(255, 255, 255, .10);
-    --s1: #338ced;
-    --s2: #e76624;
-    --good: #0aac23;
-    --good-ink: #53c556;
-    --good-wash: rgba(10, 172, 35, .11);
-    --bad: #dc3c3d;
-    --bad-ink: #ff7b72;
-    --depth: rgba(51, 140, 237, .22);
-    --focus: #338ced;
-    --s7: #9887ef;
+    --page: #0a0a0a;
+    --surface: #121316;
+    --raised: #1e2026;
+    --ink: #f4f2ee;
+    --ink-2: #9a948c;
+    --hair: rgba(244, 242, 238, .10);
+    --hair-2: rgba(244, 242, 238, .22);
+    --accent: #c7b9a6;
+    --s1: #f4f2ee;
+    --s2: #6b7686;
+    --s7: #c7b9a6;
+    --good: #4cc77f;
+    --good-wash: rgba(76, 199, 127, .13);
+    --bad: #ff6f61;
+    --warn: #f2b705;
+    --depth: rgba(199, 185, 166, .2);
+    --focus: #c7b9a6;
+    --tab-bg: rgba(18, 19, 22, .96);
   }
 }
 
 * { box-sizing: border-box; }
-html { background: var(--page); }
+html { background: var(--page); scroll-padding-top: calc(var(--alto) + 8px); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
   margin: 0; background: var(--page); color: var(--ink);
-  font: 15px/1.5 var(--font);
+  font: 15px/1.55 var(--font);
   -webkit-font-smoothing: antialiased;
-  scrollbar-color: var(--axis) transparent;
+  scrollbar-color: var(--hair-2) transparent;
+  padding-bottom: calc(var(--basso) + env(safe-area-inset-bottom));
 }
-::selection { background: color-mix(in srgb, var(--s1) 28%, transparent); }
+::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 h1, h2, h3, p { margin: 0; }
-h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
-h3 { font-size: 15px; font-weight: 600; }
+h2 { font: 700 clamp(30px, 7vw, 42px)/1 var(--display); text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; }
+h3 { font: 600 19px/1.15 var(--display); text-transform: uppercase; letter-spacing: .03em; }
+a { color: inherit; text-underline-offset: 3px; }
 .muted { color: var(--ink-2); }
-.num { font-variant-numeric: tabular-nums; }
+.num, td, dd { font-variant-numeric: tabular-nums; }
+.positivo { color: var(--good); }
+.negativo { color: var(--bad); }
 svg.icona { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
   stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-
-.pagina { max-width: 1180px; margin: 0 auto; padding: 0 28px 48px; }
+.solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.salta { position: absolute; left: 8px; top: -60px; z-index: 50; padding: 8px 12px; background: var(--ink); color: var(--page); border-radius: 8px; }
+.salta:focus { top: 8px; }
 
 /* ---------- barra in alto */
-.barra {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px;
-  padding: 18px 0; border-bottom: 1px solid var(--hair);
+.testata { position: sticky; top: 0; z-index: 20; background: var(--page); border-bottom: 1px solid var(--hair); }
+.testata-in { max-width: 1120px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 10px 14px; }
+.marchio { display: flex; align-items: center; gap: 9px; margin-right: auto; text-decoration: none; min-width: 0; }
+.marchio svg { width: 24px; height: 24px; flex: none; }
+.marchio h1 { font: 700 25px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+.chip { display: none; font: 600 11.5px/1 var(--font); text-transform: uppercase; letter-spacing: .07em;
+  padding: 6px 9px; border: 1px solid var(--hair-2); border-radius: 999px; color: var(--ink-2); white-space: nowrap; }
+.controlli { display: flex; gap: 6px; }
+.scelta { position: relative; display: block; }
+.scelta select {
+  appearance: none; -webkit-appearance: none; font: 600 14px/1 var(--font); color: var(--ink);
+  background: var(--surface); border: 1px solid var(--hair); border-radius: 10px;
+  height: 38px; padding: 0 30px 0 12px; cursor: pointer;
 }
-.marchio { display: flex; align-items: center; gap: 10px; margin-right: auto; }
-.marchio svg { width: 26px; height: 26px; }
-.pill {
-  display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 7px;
-  border: 1px solid var(--hair); border-radius: 999px; font-size: 12.5px; color: var(--ink-2);
-}
-.pill svg.icona { width: 14px; height: 14px; }
-.controlli { display: flex; flex-wrap: wrap; gap: 18px; }
-.gruppo { display: flex; align-items: center; gap: 8px; border: 0; padding: 0; margin: 0; }
-.gruppo legend { float: left; font-size: 13px; color: var(--ink-2); padding: 0; margin-right: 8px; }
-.segmenti { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface-2); border-radius: 9px; }
-.segmenti label { position: relative; }
-.segmenti input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.segmenti span {
-  display: block; padding: 4px 11px; border-radius: 7px; font-size: 13.5px; color: var(--ink-2);
-  transition: background-color .15s, color .15s; user-select: none;
-}
-.segmenti label:hover span { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.segmenti input:checked + span {
-  background: var(--page); color: var(--ink); font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 1px var(--hair);
-}
-.segmenti input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
-.segmenti input:disabled + span { opacity: .5; }
+.scelta select:hover { border-color: var(--hair-2); }
+.scelta svg.icona { position: absolute; right: 9px; top: 50%; translate: 0 -50%; width: 14px; height: 14px; pointer-events: none; color: var(--ink-2); }
+.scelta select:disabled { opacity: .55; cursor: progress; }
 
-.connessione { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); min-width: 190px; justify-content: flex-end; }
-.punto { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); flex: none; }
-.connessione[data-stato="ok"] .punto { background: var(--good); }
-.connessione[data-stato="lento"] .punto { background: var(--warn); }
-.connessione[data-stato="giu"] .punto { background: var(--bad); }
-.connessione[data-stato="giu"] { color: var(--bad-ink); }
+/* schede: in basso sul telefono, sotto la barra sul computer */
+.schede {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  background: var(--tab-bg); border-top: 1px solid var(--hair);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.schede a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: var(--basso); padding: 6px 2px; text-decoration: none;
+  font: 600 11.5px/1 var(--font); color: var(--ink-2); transition: color .15s;
+}
+.schede a svg.icona { width: 22px; height: 22px; }
+.schede a:hover { color: var(--ink); }
+.schede a[aria-current="true"] { color: var(--ink); box-shadow: inset 0 2px 0 var(--ink); }
 
 main { transition: opacity .25s ease-out; }
 main.in-cambio { opacity: .45; pointer-events: none; }
 
-section { padding: 30px 0; border-bottom: 1px solid var(--hair); }
-section:last-of-type { border-bottom: 0; }
-.testa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 16px; }
-.testa p { font-size: 13.5px; }
+/* ---------- il palco: il mercato in corso a tutto schermo */
+.palco {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; gap: 18px;
+  min-height: max(560px, calc(100svh - var(--alto) - var(--basso) - env(safe-area-inset-bottom)));
+  padding: 22px 16px 20px;
+  background: var(--void); color: var(--white);
+}
+.palco ::selection { background: rgba(199, 185, 166, .4); }
+.palco :focus-visible { outline-color: var(--sand); }
+.sfondo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; display: block; }
+.velo {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(10, 10, 10, .9) 0%, rgba(10, 10, 10, .25) 26%, rgba(10, 10, 10, 0) 42%,
+    rgba(10, 10, 10, 0) 52%, rgba(10, 10, 10, .72) 72%, rgba(10, 10, 10, .94) 100%);
+}
+.etichetta { font: 600 12px/1.2 var(--font); text-transform: uppercase; letter-spacing: .09em; color: var(--sand); }
+.valore-grande { font: 700 clamp(52px, 15vw, 76px)/.95 var(--display); margin: 6px 0 8px; font-variant-numeric: tabular-nums; }
+.delta { display: flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.delta[data-segno="piu"] { color: var(--good); }
+.delta[data-segno="meno"] { color: var(--bad); }
+.delta[data-segno="zero"] { color: var(--ink-2); }
+.palco .delta[data-segno="piu"] { color: var(--p-good); }
+.palco .delta[data-segno="meno"] { color: var(--p-bad); }
+.palco .delta[data-segno="zero"] { color: var(--dusk); }
+.connessione { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: #b9b3aa; }
+.punto { width: 8px; height: 8px; border-radius: 50%; background: var(--fog); flex: none; }
+.connessione[data-stato="ok"] .punto { background: var(--p-good); }
+.connessione[data-stato="lento"] .punto { background: #f2b705; }
+.connessione[data-stato="giu"] .punto { background: var(--p-bad); }
+.connessione[data-stato="giu"] { color: #ffb4ab; }
 
-/* ---------- verdetto */
-.verdetto { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 28px 48px; align-items: start; }
-.frase { font-size: 19px; color: var(--ink-2); }
-.cifra { font-size: clamp(52px, 7.5vw, 80px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.02; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
-.cifra small { font-size: .45em; font-weight: 500; color: var(--ink-2); letter-spacing: 0; margin-left: 6px; }
-.dettaglio { color: var(--ink-2); max-width: 62ch; }
-.esito { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-weight: 600; }
+.palco-centro { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 150px; }
+.conto { font: 700 clamp(84px, 26vw, 96px)/.9 var(--display); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.conto-sotto { margin-top: 8px; padding: 2px 6px; border-radius: 4px; background: rgba(10, 10, 10, .72); font: 600 12px/1.2 var(--font); text-transform: uppercase; letter-spacing: .09em; color: var(--sand); }
+.barra-tempo { width: min(240px, 62%); height: 3px; margin-top: 14px; border-radius: 2px; background: rgba(244, 242, 238, .16); overflow: hidden; }
+.barra-tempo span { display: block; height: 100%; width: 0; background: var(--white); border-radius: 2px; transition: width 1s linear; }
+
+.palco-fondo { display: flex; align-items: flex-end; gap: 10px; }
+.didascalia { flex: 1; min-width: 0; }
+.autore { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 600 13.5px/1.2 var(--font); text-transform: uppercase; letter-spacing: .07em; }
+.autore svg.icona { width: 20px; height: 20px; color: var(--sand); }
+.autore #orario { font-weight: 500; letter-spacing: .03em; color: #b9b3aa; text-transform: none; font-variant-numeric: tabular-nums; }
+.costo-riga { margin-top: 12px; font-size: 14.5px; color: #ddd8cf; }
+.costo-riga b { display: block; margin-top: 2px; font: 700 42px/1 var(--display); color: var(--white); font-variant-numeric: tabular-nums; }
+.palco .dettaglio { margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: #b9b3aa; max-width: 54ch; }
+.esito { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-weight: 600; font-size: 14.5px; line-height: 1.45; max-width: 54ch; }
 .esito svg.icona { margin-top: 2px; }
-.esito[data-stato="si"] { color: var(--good-ink); }
-.esito[data-stato="no"] { color: var(--ink); }
-.esito[data-stato="attesa"] { color: var(--ink-2); font-weight: 400; }
+.esito[data-stato="si"] { color: var(--p-good); }
+.esito[data-stato="no"] { color: var(--white); }
+.esito[data-stato="attesa"] { color: #b9b3aa; font-weight: 400; }
 
-.mercato { padding: 18px 20px; background: var(--surface-2); border-radius: 12px; }
-.mercato h2 { display: flex; align-items: center; gap: 8px; }
-.mercato .orario { color: var(--ink-2); font-size: 14px; margin-top: 2px; }
-.conto { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 0 8px; }
-.conto strong { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.barra-tempo { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
-.barra-tempo span { display: block; height: 100%; width: 0; background: var(--ink-2); border-radius: 3px; transition: width 1s linear; }
-.mercato .nota { font-size: 13px; color: var(--ink-2); margin-top: 12px; }
+.rotaia { display: flex; flex-direction: column; gap: 4px; flex: none; margin: 0; padding: 0; list-style: none; }
+.azione {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  width: 60px; padding: 6px 0 7px; border-radius: 14px;
+  color: var(--white); text-decoration: none; transition: background-color .15s;
+}
+.azione:hover { background: rgba(244, 242, 238, .07); }
+.azione svg.icona { width: 28px; height: 28px; stroke-width: 1.6; }
+.azione b { font: 700 20px/1 var(--display); font-variant-numeric: tabular-nums; }
+.azione span { font: 600 11px/1.1 var(--font); color: #d6d1c9; letter-spacing: .02em; }
+/* il momento: quando chiude un mercato il numero sale e il simbolo si riempie */
+@keyframes sale { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes riempi { 0% { --riempi: transparent; } 18% { --riempi: var(--colore-scatto); } 70% { --riempi: var(--colore-scatto); } 100% { --riempi: transparent; } }
+.azione[data-tipo="vinti"] { --colore-scatto: var(--p-good); }
+.azione[data-tipo="persi"] { --colore-scatto: var(--p-bad); }
+.azione[data-tipo="attesa"] { --colore-scatto: var(--sand); }
+@media (prefers-reduced-motion: no-preference) {
+  .azione.scatto b { animation: sale .6s cubic-bezier(.16, 1, .3, 1); }
+  .azione.scatto svg.icona { animation: riempi 1.6s cubic-bezier(.16, 1, .3, 1); }
+}
+
+/* ---------- pagine sotto il palco */
+.pagina { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+.sezione { padding: 48px 0; border-top: 1px solid var(--hair); }
+.sezione:first-child { border-top: 0; }
+.testa { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 20px; margin-bottom: 22px; }
+.testa p { font-size: 14px; max-width: 60ch; }
+.destra { margin-left: auto; }
+.sezione > * + .blocco { margin-top: 44px; }
+.blocco h3 { margin-bottom: 12px; }
+.blocco > .muted { font-size: 14px; margin: -4px 0 12px; max-width: 70ch; }
+
+.bottone {
+  font: 600 14px/1 var(--font); padding: 0 15px; height: 40px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--hair-2); background: var(--raised); color: var(--ink);
+  transition: background-color .15s, border-color .15s;
+}
+.bottone:hover { background: var(--surface); }
+.bottone:disabled { opacity: .55; cursor: progress; }
+.bottone.primario { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.bottone.primario:hover { background: color-mix(in srgb, var(--ink) 85%, var(--page)); }
+.bottone[aria-pressed="true"] { border-color: var(--good); color: var(--good); }
+
+/* numeri in colonna */
+.numeri { display: grid; grid-template-columns: 1fr auto; margin: 0; }
+.numeri dt, .numeri dd { padding: 10px 0; border-bottom: 1px solid var(--hair); margin: 0; }
+.numeri dt { color: var(--ink-2); padding-right: 16px; }
+.numeri dd { text-align: right; font-weight: 600; }
+.numeri dt:last-of-type, .numeri dd:last-of-type { border-bottom: 0; }
+
+.due { display: grid; grid-template-columns: 1fr; gap: 36px; }
+
+/* statistiche */
+.stat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--hair); }
+.stat > div { padding: 14px 12px 16px 0; border-bottom: 1px solid var(--hair); }
+@media (max-width: 599px) {
+  .stat > div:first-child { grid-column: 1 / -1; }
+  .stat > div:nth-child(odd):not(:first-child) { padding-left: 14px; border-left: 1px solid var(--hair); }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stat > div:not(:nth-child(3n + 1)) { padding-left: 14px; border-left: 1px solid var(--hair); }
+}
+.stat dt { font-size: 13px; color: var(--ink-2); }
+.stat dd { margin: 0; }
+.stat .cifra { margin-top: 6px; font: 700 34px/1 var(--display); }
+.stat .sotto { margin-top: 5px; font-size: 13px; color: var(--ink-2); }
+
+.legenda { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.quadretto { width: 10px; height: 10px; border-radius: 2px; }
+.linea-chiave { width: 16px; height: 2px; border-radius: 1px; }
+.area-grafico { position: relative; }
+.area-grafico svg { display: block; width: 100%; overflow: visible; }
+.area-grafico svg:focus-visible { outline-offset: 4px; }
+.tick { font-size: 11.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.griglia { stroke: var(--hair); stroke-width: 1; shape-rendering: crispEdges; }
+.base { stroke: var(--hair-2); stroke-width: 1; shape-rendering: crispEdges; }
+.rif { stroke: var(--ink); stroke-width: 1; opacity: .5; shape-rendering: crispEdges; }
+.cambio-mercato { stroke: var(--hair-2); stroke-width: 1; shape-rendering: crispEdges; }
+.serie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.zona-g { fill: var(--good-wash); }
+.etichetta-zona { font-size: 11.5px; fill: var(--ink-2); }
+.crocetta { stroke: var(--ink-2); stroke-width: 1; shape-rendering: crispEdges; }
+.vuoto-grafico { font-size: 14px; fill: var(--ink-2); }
+.etichetta-barra { font-size: 12px; font-weight: 600; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.b-piu { fill: var(--good); }
+.b-meno { fill: var(--bad); }
+.b-attesa { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.fascia-attiva { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
+
+.suggerimento {
+  position: absolute; z-index: 5; pointer-events: none; min-width: 170px; max-width: 260px;
+  padding: 9px 11px; border-radius: 10px; font-size: 13px;
+  background: var(--raised); color: var(--ink); border: 1px solid var(--hair);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .16), 0 1px 3px rgba(0, 0, 0, .08);
+}
+.suggerimento[hidden] { display: none; }
+.suggerimento .quando { color: var(--ink-2); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.suggerimento .riga { display: flex; align-items: center; gap: 8px; }
+.suggerimento .riga b { font-variant-numeric: tabular-nums; min-width: 52px; }
+.suggerimento .riga span:last-child { color: var(--ink-2); }
+
+/* tabelle */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--ink-2); padding: 0 10px 8px 0; border-bottom: 1px solid var(--hair-2); white-space: nowrap; }
+td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--hair); }
+tr:last-child td { border-bottom: 0; }
+td.dx, th.dx { text-align: right; }
+td.forte { font-weight: 600; }
+.scorri { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.scorri td:first-child, .scorri th { white-space: nowrap; }
+.nota-tabella { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+
+/* il rischio */
+.rischio { max-width: 68ch; }
+.rischio p { font-size: 16px; line-height: 1.6; }
+.rischio p + p, .rischio .confronto + p, .rischio p + .confronto { margin-top: 16px; }
+.rischio b { font-weight: 650; }
+.confronto { display: grid; gap: 10px; margin: 18px 0; padding: 16px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.c-riga { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 6em; align-items: center; gap: 12px; font-size: 14px; }
+.c-nome { color: var(--ink-2); }
+.c-barra { height: 14px; }
+.c-barra i { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 3px; }
+.c-barra i.b-piu { background: var(--good); }
+.c-barra i.b-meno { background: var(--bad); }
+.c-riga b { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* il mercato in corso (portafoglio) */
+.aperta p + p, .aperta table + p, .aperta p + table { margin-top: 10px; }
+.aperta table { max-width: 440px; }
+.se { display: flex; flex-wrap: wrap; gap: 6px 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.se span { display: inline-flex; align-items: center; gap: 6px; }
 
 /* scala del costo */
-.scala { grid-column: 1 / -1; margin-top: 4px; }
 .binario { position: relative; height: 54px; margin: 0 8px; }
 .zona { position: absolute; top: 18px; height: 10px; }
 .zona.guadagno { left: 0; background: var(--good-wash); border-radius: 5px 0 0 5px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent); }
 .zona.perdita { right: 0; background: color-mix(in srgb, var(--ink) 7%, transparent); border-radius: 0 5px 5px 0; }
 .soglia { position: absolute; top: 10px; width: 2px; height: 26px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
 .tacca { position: absolute; top: 36px; transform: translateX(-50%); font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tacca::before { content: ""; position: absolute; left: 50%; top: -6px; width: 1px; height: 4px; background: var(--axis); }
+.tacca::before { content: ""; position: absolute; left: 50%; top: -6px; width: 1px; height: 4px; background: var(--hair-2); }
 .segno { position: absolute; top: 23px; left: 0; }
 .segno.adesso {
   width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
@@ -166,161 +353,117 @@ section:last-of-type { border-bottom: 0; }
 .k-minimo { width: 2px; height: 12px; background: var(--ink-2); }
 .k-zona { width: 14px; height: 8px; border-radius: 2px; background: var(--good-wash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent); }
 
-/* ---------- order book */
-.lati { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 48px; }
+/* finestra del grafico */
+.gruppo { display: flex; align-items: center; gap: 8px; border: 0; padding: 0; margin: 0; }
+.gruppo legend { float: left; font-size: 13px; color: var(--ink-2); padding: 0; margin-right: 8px; }
+.segmenti { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface); border-radius: 10px; }
+.segmenti label { position: relative; }
+.segmenti input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.segmenti span { display: block; padding: 6px 12px; border-radius: 8px; font-size: 13.5px; color: var(--ink-2); transition: background-color .15s, color .15s; user-select: none; }
+.segmenti label:hover span { color: var(--ink); }
+.segmenti input:checked + span { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 1px var(--hair); }
+.segmenti input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* chi vende e chi compra */
+.lati { display: grid; grid-template-columns: 1fr; gap: 28px; }
 .lato header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.lato header h3 { margin: 0; }
 .lato header .muted { font-size: 13.5px; }
-.prezzi { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 36px; margin: 0 0 14px; }
+.prezzi { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 4px 22px; margin: 0 0 14px; }
 .prezzi dt { font-size: 13px; color: var(--ink-2); }
-.prezzi dd { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.prezzi dd.piccolo { font-size: 17px; font-weight: 500; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--ink-2); padding: 0 8px 6px 0; border-bottom: 1px solid var(--hair); }
-td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
-tr:last-child td { border-bottom: 0; }
-td.dx, th.dx { text-align: right; }
+.prezzi dd { margin: 0; font: 700 26px/1.1 var(--display); }
+.prezzi dd.piccolo { font-size: 20px; font-weight: 600; }
 .livelli td.barra-cella { width: 45%; padding-right: 0; }
 .profondita { height: 8px; border-radius: 0 4px 4px 0; background: var(--depth); min-width: 2px; }
-.specchio { margin-top: 18px; font-size: 13.5px; color: var(--ink-2); max-width: 90ch; }
+.specchio { margin-top: 16px; font-size: 13.5px; color: var(--ink-2); max-width: 90ch; }
 .specchio b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
-/* ---------- grafici */
-.legenda { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); }
-.legenda span { display: inline-flex; align-items: center; gap: 6px; }
-.linea-chiave { width: 16px; height: 2px; border-radius: 1px; }
-.destra { margin-left: auto; }
-.area-grafico { position: relative; }
-.area-grafico svg { display: block; width: 100%; overflow: visible; }
-.area-grafico svg:focus-visible { outline-offset: 4px; }
-.tick { font-size: 11.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
-.griglia { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
-.base { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
-.rif { stroke: var(--ink); stroke-width: 1; opacity: .55; shape-rendering: crispEdges; }
-.cambio-mercato { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
-.serie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.zona-g { fill: var(--good-wash); }
-.etichetta-zona { font-size: 11.5px; fill: var(--ink-2); }
-.crocetta { stroke: var(--ink-2); stroke-width: 1; shape-rendering: crispEdges; }
-.vuoto-grafico { font-size: 14px; fill: var(--ink-2); }
-
-.suggerimento {
-  position: absolute; z-index: 5; pointer-events: none; min-width: 170px;
-  padding: 9px 11px; border-radius: 9px; font-size: 13px;
-  background: var(--page); border: 1px solid var(--hair);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .14), 0 1px 3px rgba(0, 0, 0, .08);
-}
-.suggerimento[hidden] { display: none; }
-.suggerimento .quando { color: var(--ink-2); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
-.suggerimento .riga { display: flex; align-items: center; gap: 8px; }
-.suggerimento .riga b { font-variant-numeric: tabular-nums; min-width: 52px; }
-.suggerimento .riga span:last-child { color: var(--ink-2); }
-
-.due { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px 56px; }
-.numeri { display: grid; grid-template-columns: 1fr auto; gap: 0; margin: 0; }
-.numeri dt, .numeri dd { padding: 8px 0; border-bottom: 1px solid var(--hair); margin: 0; }
-.numeri dt { color: var(--ink-2); }
-.numeri dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.numeri dt:nth-last-of-type(1), .numeri dd:last-of-type { border-bottom: 0; }
 .barra-isto { cursor: default; }
 .barra-isto .colpo { fill: transparent; }
 .barra-isto:hover .colonna, .barra-isto:focus .colonna { filter: brightness(1.12); }
 .barra-isto:focus { outline: none; }
 .barra-isto:focus .colpo { stroke: var(--focus); stroke-width: 2; }
 
-/* ---------- occasioni */
-.vuoto { display: flex; gap: 12px; align-items: flex-start; padding: 18px 20px; background: var(--surface-2); border-radius: 12px; max-width: 760px; }
+.vuoto { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); max-width: 760px; }
 .vuoto svg.icona { margin-top: 2px; color: var(--ink-2); }
 .vuoto p + p { color: var(--ink-2); margin-top: 2px; }
-.scorri { overflow-x: auto; }
-td.buono { color: var(--good-ink); font-weight: 600; }
+td.buono { color: var(--good); font-weight: 600; }
 
-details { margin-top: 14px; }
-summary { cursor: pointer; color: var(--ink-2); font-size: 13.5px; width: fit-content; }
+details { margin-top: 16px; }
+summary { cursor: pointer; color: var(--ink-2); font-size: 14px; width: fit-content; padding: 6px 0; }
 summary:hover { color: var(--ink); }
-details table { margin-top: 10px; max-width: 640px; }
+details table { margin-top: 10px; }
+#dati-grafico table { max-width: 640px; }
 
-/* ---------- portafoglio virtuale */
-.bottone {
-  font: inherit; font-size: 13.5px; padding: 6px 13px; border-radius: 8px; cursor: pointer;
-  border: 1px solid var(--hair); background: var(--page); color: var(--ink);
-  transition: background-color .15s;
-}
-.bottone:hover { background: var(--surface-2); }
-.bottone:disabled { opacity: .55; cursor: progress; }
-.conti { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); gap: 20px 56px; align-items: start; }
-.valore { font-size: 42px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
-.delta { display: flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.delta[data-segno="piu"], .positivo { color: var(--good-ink); }
-.delta[data-segno="meno"], .negativo { color: var(--bad-ink); }
-.delta[data-segno="zero"] { color: var(--ink-2); }
-.regole { color: var(--ink-2); font-size: 14px; margin: 22px 0 26px; max-width: 96ch; }
-.regole b { color: var(--ink); font-weight: 600; }
-.p-due { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px 56px; margin-bottom: 28px; }
-.p-due h3, .p-sotto h3 { margin-bottom: 10px; }
-.aperta p + p, .aperta table + p, .aperta p + table { margin-top: 10px; }
-.aperta table { max-width: 420px; }
-.se { display: flex; flex-wrap: wrap; gap: 6px 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.se span { display: inline-flex; align-items: center; gap: 6px; }
-.p-sotto + .p-sotto { margin-top: 24px; }
-
-.avviso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; margin-bottom: 20px;
-  background: var(--surface-2); border-radius: 12px; font-size: 14px; }
+/* regole */
+.avviso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 0; margin-bottom: 22px;
+  border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); font-size: 14.5px; }
 .avviso svg.icona { color: var(--ink-2); }
 .avviso p { flex: 1 1 260px; color: var(--ink-2); }
 .avviso b { color: var(--ink); font-weight: 600; }
-.bottone[aria-pressed="true"] { border-color: var(--good); color: var(--good-ink); }
-.box-regole { margin: -10px 0 26px; }
-.box-regole summary { font-size: 14px; padding: 6px 0; }
+.regole { color: var(--ink-2); font-size: 15px; max-width: 75ch; }
+.regole b { color: var(--ink); font-weight: 600; }
+.box-regole { margin: 14px 0 0; }
+.box-regole summary { font-size: 15px; font-weight: 600; color: var(--ink); }
 #form-regole { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px 22px; margin-top: 12px; max-width: 860px; }
-#form-regole label { display: grid; gap: 5px; font-size: 13.5px; color: var(--ink-2); }
-#form-regole input:not([type="checkbox"]) { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--axis);
-  background: var(--page); color: var(--ink); width: 100%; font-variant-numeric: tabular-nums; }
+#form-regole label { display: grid; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
+#form-regole input:not([type="checkbox"]) { font: inherit; font-size: 16px; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--hair-2);
+  background: var(--raised); color: var(--ink); width: 100%; font-variant-numeric: tabular-nums; caret-color: var(--accent); }
+#form-regole input:not([type="checkbox"]):hover { border-color: var(--ink-2); }
 #form-regole .spunta { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 14.5px; }
-.spunta input { width: 20px; height: 20px; accent-color: var(--s1); flex: none; }
+.spunta input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; }
 #form-regole .azioni { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 #esito-regole { font-size: 14px; }
-.bottone.primario { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
-.bottone.primario:hover { background: color-mix(in srgb, var(--ink) 85%, var(--page)); }
-.piede { padding: 24px 0 8px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--ink-2); }
+.note { display: grid; grid-template-columns: 1fr; gap: 22px; margin-top: 36px; }
+.note h3 { margin-bottom: 6px; }
+.note p { color: var(--ink-2); font-size: 14.5px; max-width: 60ch; }
+.registro { margin-top: 32px; }
+.registro summary { font-size: 15px; font-weight: 600; color: var(--ink); }
+.registro ol { list-style: none; margin: 10px 0 0; padding: 0; font: 12.5px/1.65 var(--mono); color: var(--ink-2); overflow-wrap: anywhere; }
 
-/* ---------- note e registro */
-.note { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 40px; }
-.note h3 { margin-bottom: 4px; }
-.note p { color: var(--ink-2); font-size: 14px; max-width: 60ch; }
-.registro { margin-top: 26px; }
-.registro h3 { margin-bottom: 6px; }
-.registro ol { list-style: none; margin: 0; padding: 0; font: 12.5px/1.65 var(--mono); color: var(--ink-2); }
+.piede { max-width: 1120px; margin: 0 auto; padding: 24px 16px 32px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--ink-2); }
 
-.solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-@media (max-width: 880px) {
-  .pagina { padding: 0 18px 40px; }
-  .verdetto, .lati, .due, .note, .conti, .p-due { grid-template-columns: 1fr; }
-  .connessione { justify-content: flex-start; }
-  .prezzi { gap: 4px 24px; }
+@media (min-width: 600px) {
+  .chip { display: inline-block; }
+  .pagina, .piede { padding-left: 24px; padding-right: 24px; }
+  .palco { padding: 26px 24px 24px; }
+  .lati { grid-template-columns: 1fr 1fr; gap: 28px 48px; }
+  .note { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 36px; }
 }
-@media (max-width: 600px) {
-  .pagina { padding: 0 14px 32px; }
-  .barra { gap: 12px 18px; padding: 14px 0; }
-  .connessione { min-width: 0; }
-  section { padding: 24px 0; }
-  .valore { font-size: 36px; }
-  .prezzi { grid-template-columns: repeat(3, minmax(0, auto)); gap: 4px 16px; }
-  .prezzi dd { font-size: 19px; }
-  .prezzi dd.piccolo { font-size: 15px; }
-  .testa .destra { margin-left: 0; }
+@media (min-width: 900px) {
+  :root { --alto: 104px; }
+  body { padding-bottom: 0; }
+  .testata-in { padding: 12px 24px 4px; }
+  .schede {
+    position: static; display: flex; gap: 2px; max-width: 1120px; margin: 0 auto; padding: 0 14px;
+    background: none; border: 0;
+  }
+  .schede a { flex-direction: row; gap: 7px; min-height: 0; padding: 10px 12px 11px; font-size: 14px; border-bottom: 2px solid transparent; }
+  .schede a svg.icona { width: 18px; height: 18px; }
+  .schede a[aria-current="true"] { box-shadow: none; border-bottom-color: var(--ink); }
+  .palco {
+    max-width: 1072px; margin: 24px auto 0; border-radius: 20px;
+    min-height: min(700px, calc(100svh - var(--alto) - 48px)); padding: 30px 32px 28px;
+  }
+  .conto { font-size: 96px; }
+  .due { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 32px 56px; align-items: start; }
+  .stat { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .stat > div:not(:first-child) { padding-left: 16px; border-left: 1px solid var(--hair); }
+  .sezione { padding: 64px 0; }
 }
 @media (pointer: coarse) {
-  .segmenti span { padding: 9px 13px; }
-  .bottone { min-height: 44px; padding: 8px 14px; }
-  summary { padding: 8px 0; }
+  .segmenti span { padding: 10px 14px; }
+  .scelta select { height: 40px; }
+  summary { padding: 10px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 @media (forced-colors: active) {
   .segno.adesso, .k-adesso { background: Highlight; }
   .serie { stroke: CanvasText; }
+  .b-piu, .b-meno { fill: CanvasText; }
+  .c-barra i { background: CanvasText !important; }
 }
 </style>
 </head>
@@ -331,64 +474,177 @@ details table { margin-top: 10px; max-width: 640px; }
     <symbol id="i-giu" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></symbol>
     <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></symbol>
-    <symbol id="i-attesa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-attesa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" style="fill:var(--riempi)"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-vinto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" style="fill:var(--riempi)"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-perso" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" style="fill:var(--riempi)"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></symbol>
+    <symbol id="i-regole" viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-ora" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5Z"/></symbol>
+    <symbol id="i-soldi" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M16 13.5h.01"/></symbol>
+    <symbol id="i-stat" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></symbol>
+    <symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M4.5 6h.01"/><path d="M4.5 12h.01"/><path d="M4.5 18h.01"/></symbol>
+    <symbol id="i-moneta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18" style="fill:currentColor"/></symbol>
+    <symbol id="i-freccia" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-occhio" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.75"/></symbol>
     <symbol id="i-vuoto" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
   </defs>
 </svg>
+<a class="salta" href="#contenuto">Vai ai contenuti</a>
 
-<div class="pagina">
-  <header class="barra">
-    <div class="marchio">
+<header class="testata">
+  <div class="testata-in">
+    <a class="marchio" href="#ora">
       <svg viewBox="0 0 26 26" aria-hidden="true">
-        <circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M1.5 13h23" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M13 1.5a11.5 11.5 0 0 1 11.5 11.5H1.5A11.5 11.5 0 0 1 13 1.5Z" fill="var(--s1)" opacity=".9"/>
+        <circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M13 1.5a11.5 11.5 0 0 0 0 23Z" fill="currentColor"/>
       </svg>
-      <h1>Monitor Up or Down</h1>
-      <span class="pill"><svg class="icona"><use href="#i-occhio"/></svg>Sola lettura</span>
-    </div>
-    <form class="controlli" id="controlli" aria-label="Mercato da osservare">
-      <fieldset class="gruppo">
-        <legend>Moneta</legend>
-        <div class="segmenti">
-          <label><input type="radio" name="asset" value="btc"><span>BTC</span></label>
-          <label><input type="radio" name="asset" value="eth"><span>ETH</span></label>
-          <label><input type="radio" name="asset" value="sol"><span>SOL</span></label>
-          <label><input type="radio" name="asset" value="xrp"><span>XRP</span></label>
-        </div>
-      </fieldset>
-      <fieldset class="gruppo">
-        <legend>Durata</legend>
-        <div class="segmenti">
-          <label><input type="radio" name="durata" value="5m"><span>5 min</span></label>
-          <label><input type="radio" name="durata" value="15m"><span>15 min</span></label>
-        </div>
-      </fieldset>
+      <h1>Testa o Croce</h1>
+    </a>
+    <span class="chip">Soldi finti</span>
+    <form class="controlli" id="controlli" aria-label="Mercato da seguire">
+      <label class="scelta"><span class="solo-lettori">Moneta</span>
+        <select name="asset">
+          <option value="btc">BTC</option><option value="eth">ETH</option><option value="sol">SOL</option><option value="xrp">XRP</option>
+        </select><svg class="icona"><use href="#i-freccia"/></svg>
+      </label>
+      <label class="scelta"><span class="solo-lettori">Durata</span>
+        <select name="durata">
+          <option value="5m">5 min</option><option value="15m">15 min</option>
+        </select><svg class="icona"><use href="#i-freccia"/></svg>
+      </label>
     </form>
-    <div class="connessione" id="connessione" data-stato="attesa" role="status" aria-live="polite">
-      <span class="punto"></span><span id="connessione-testo">Mi collego…</span>
-    </div>
-  </header>
+  </div>
+  <nav class="schede" aria-label="Sezioni">
+    <a href="#ora" aria-current="true"><svg class="icona"><use href="#i-ora"/></svg>Ora</a>
+    <a href="#soldi"><svg class="icona"><use href="#i-soldi"/></svg>Soldi</a>
+    <a href="#statistiche"><svg class="icona"><use href="#i-stat"/></svg>Statistiche</a>
+    <a href="#mercati"><svg class="icona"><use href="#i-lista"/></svg>Mercati</a>
+    <a href="#regole"><svg class="icona"><use href="#i-regole"/></svg>Regole</a>
+  </nav>
+</header>
 
-  <main id="contenuto">
-    <section class="verdetto" aria-labelledby="t-verdetto">
-      <div>
-        <p class="frase" id="t-verdetto">Comprare Up + Down adesso costa</p>
-        <p class="cifra" id="costo">—<small>$</small></p>
+<main id="contenuto">
+  <section class="palco" id="ora" aria-labelledby="t-palco">
+    <h2 id="t-palco" class="solo-lettori">Adesso</h2>
+    <svg class="sfondo" id="sfondo" aria-hidden="true"></svg>
+    <div class="velo" aria-hidden="true"></div>
+
+    <div class="palco-alto">
+      <p class="etichetta">Portafoglio · soldi finti</p>
+      <p class="valore-grande" id="v-valore">—</p>
+      <p class="delta" id="v-delta" data-segno="zero"><span>—</span></p>
+      <p class="connessione" id="connessione" data-stato="attesa" role="status" aria-live="polite">
+        <span class="punto"></span><span id="connessione-testo">Mi collego…</span>
+      </p>
+    </div>
+
+    <div class="palco-centro">
+      <p class="conto" id="conto">—</p>
+      <p class="conto-sotto">alla chiusura del mercato</p>
+      <div class="barra-tempo" role="progressbar" aria-label="Tempo trascorso del mercato" aria-valuemin="0" aria-valuemax="100" id="barra-tempo"><span></span></div>
+    </div>
+
+    <div class="palco-fondo">
+      <div class="didascalia">
+        <p class="autore"><svg class="icona"><use href="#i-moneta"/></svg><span id="t-mercato">—</span><span id="orario"></span></p>
+        <p class="costo-riga">Una coppia Up + Down adesso costa <b id="costo">—</b></p>
         <p class="dettaglio" id="dettaglio">Aspetto il primo prezzo da Polymarket.</p>
         <p class="esito" id="esito" data-stato="attesa" aria-live="polite">
           <svg class="icona"><use href="#i-attesa"/></svg><span>In attesa dei dati…</span>
         </p>
       </div>
-      <aside class="mercato" aria-labelledby="t-mercato">
-        <h2 id="t-mercato">—</h2>
-        <p class="orario" id="orario">&nbsp;</p>
-        <div class="conto"><span class="muted">Chiude tra</span><strong id="conto">—</strong></div>
-        <div class="barra-tempo" role="progressbar" aria-label="Tempo trascorso del mercato" aria-valuemin="0" aria-valuemax="100" id="barra-tempo"><span></span></div>
-        <p class="nota" id="nota-mercato">Ogni mercato dura pochi minuti, poi ne parte uno nuovo e il monitor lo segue da solo.</p>
-      </aside>
-      <div class="scala">
+      <ul class="rotaia" aria-label="Mercati chiusi">
+        <li><a class="azione" href="#mercati" id="r-vinti" data-tipo="vinti"><svg class="icona"><use href="#i-vinto"/></svg><b>—</b><span>Vinti</span></a></li>
+        <li><a class="azione" href="#mercati" id="r-persi" data-tipo="persi"><svg class="icona"><use href="#i-perso"/></svg><b>—</b><span>Persi</span></a></li>
+        <li><a class="azione" href="#mercati" id="r-attesa" data-tipo="attesa"><svg class="icona"><use href="#i-attesa"/></svg><b>—</b><span>In arrivo</span></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="pagina">
+    <section class="sezione" id="soldi" aria-labelledby="t-soldi">
+      <div class="testa">
+        <h2 id="t-soldi">Il portafoglio</h2>
+        <button class="bottone destra" id="azzera" type="button">Ricomincia da 1.000 €</button>
+      </div>
+      <div class="due">
+        <dl class="numeri">
+          <dt>Contanti</dt><dd id="p-cassa">—</dd>
+          <dt>In gioco adesso (coppie già contate a 1 $)</dt><dd id="p-gioco">—</dd>
+          <dt>Mercati chiusi</dt><dd id="p-chiusi">—</dd>
+          <dt>Risultato delle coppie Up + Down</dt><dd id="p-coppie">—</dd>
+          <dt>Risultato delle quote senza coppia</dt><dd id="p-scoperte">—</dd>
+          <dt>Commissioni pagate</dt><dd id="p-comm">—</dd>
+        </dl>
+        <div>
+          <h3>Andamento del valore</h3>
+          <div class="area-grafico" id="area-andamento">
+            <svg id="andamento" height="200" tabindex="0" role="img" aria-label="Valore del portafoglio dopo ogni mercato chiuso"></svg>
+            <div class="suggerimento" id="sugg-andamento" hidden></div>
+          </div>
+        </div>
+      </div>
+      <div class="blocco aperta">
+        <h3>Il mercato in corso</h3>
+        <div id="p-aperta"><p class="muted">Aspetto i prezzi.</p></div>
+      </div>
+    </section>
+
+    <section class="sezione" id="statistiche" aria-labelledby="t-stat">
+      <div class="testa">
+        <h2 id="t-stat">Statistiche</h2>
+        <p class="muted" id="s-nota">Su tutti i mercati chiusi, in euro.</p>
+      </div>
+      <dl class="stat">
+        <div><dt>Mercati vinti</dt><dd class="cifra" id="s-perc">—</dd><dd class="sotto" id="s-perc-sotto">dopo il primo mercato chiuso</dd></div>
+        <div><dt>Guadagno medio</dt><dd class="cifra" id="s-media-v">—</dd><dd class="sotto">per mercato vinto</dd></div>
+        <div><dt>Perdita media</dt><dd class="cifra" id="s-media-p">—</dd><dd class="sotto" id="s-media-p-sotto">per mercato perso</dd></div>
+        <div><dt>Perdita più grande</dt><dd class="cifra" id="s-peggiore">—</dd><dd class="sotto" id="s-peggiore-sotto">&nbsp;</dd></div>
+        <div><dt>Guadagno all'ora</dt><dd class="cifra" id="s-ora">—</dd><dd class="sotto" id="s-ora-sotto">&nbsp;</dd></div>
+      </dl>
+
+      <div class="blocco">
+        <h3>Grafico dei mercati</h3>
+        <p class="muted" id="barre-nota">Una barra per ogni mercato chiuso.</p>
+        <div class="legenda">
+          <span><i class="quadretto" style="background:var(--good)"></i>In guadagno</span>
+          <span><i class="quadretto" style="background:var(--bad)"></i>In perdita</span>
+          <span><i class="quadretto" style="box-shadow:inset 0 0 0 1.5px var(--ink-2)"></i>Vincitore in arrivo</span>
+        </div>
+        <div class="area-grafico" id="area-barre">
+          <svg id="barre" height="230" tabindex="0" role="img" aria-label="Risultato di ogni mercato chiuso. Usa le frecce per scorrere i mercati."></svg>
+          <div class="suggerimento" id="sugg-barre" hidden></div>
+        </div>
+      </div>
+
+      <div class="blocco">
+        <h3>Risultati per giorno</h3>
+        <div id="giorni"></div>
+      </div>
+    </section>
+
+    <section class="sezione" id="rischio" aria-labelledby="t-rischio">
+      <div class="testa"><h2 id="t-rischio">Il rischio, spiegato</h2></div>
+      <div class="rischio" id="rischio-testo"><p class="muted">Aspetto i numeri del bot.</p></div>
+    </section>
+
+    <section class="sezione" id="mercati" aria-labelledby="t-mercati">
+      <div class="testa">
+        <h2 id="t-mercati">Mercati chiusi</h2>
+        <p class="muted">Gli ultimi 60, importi in dollari (USDC), la moneta di Polymarket.</p>
+      </div>
+      <div id="p-chiusi-tabella"></div>
+      <details>
+        <summary>Tutte le operazioni simulate</summary>
+        <div id="p-operazioni"></div>
+      </details>
+    </section>
+
+    <section class="sezione" id="prezzi" aria-labelledby="t-prezzi">
+      <div class="testa">
+        <h2 id="t-prezzi">Il prezzo della coppia</h2>
+        <p class="muted">Sotto 1,00 $ una coppia Up + Down guadagna, sopra perde.</p>
+      </div>
+      <div class="blocco">
         <div class="binario" id="binario" aria-hidden="true">
           <div class="zona guadagno" style="width:50%"></div>
           <div class="zona perdita" style="width:50%"></div>
@@ -402,34 +658,100 @@ details table { margin-top: 10px; max-width: 640px; }
           <span><i class="k-zona"></i>Sotto 1,00 $ si guadagna</span>
         </div>
       </div>
+
+      <div class="blocco">
+        <div class="testa">
+          <h3 id="t-grafico">Costo di una coppia nel tempo</h3>
+          <fieldset class="gruppo destra">
+            <legend>Finestra</legend>
+            <div class="segmenti" id="finestra">
+              <label><input type="radio" name="minuti" value="5" checked><span>5 min</span></label>
+              <label><input type="radio" name="minuti" value="15"><span>15 min</span></label>
+              <label><input type="radio" name="minuti" value="60"><span>1 ora</span></label>
+            </div>
+          </fieldset>
+        </div>
+        <div class="legenda">
+          <span><i class="linea-chiave" style="background:var(--s1)"></i>Con commissioni</span>
+          <span><i class="linea-chiave" style="background:var(--s2)"></i>Solo prezzi</span>
+        </div>
+        <div class="area-grafico" id="area-grafico">
+          <svg id="grafico" height="280" tabindex="0" role="img" aria-label="Costo della coppia Up più Down nel tempo. Usa le frecce per scorrere i punti."></svg>
+          <div class="suggerimento" id="sugg-grafico" hidden></div>
+        </div>
+        <details id="dati-grafico">
+          <summary>Mostra gli ultimi controlli in tabella</summary>
+          <table><thead><tr><th>Ora</th><th class="dx">Solo prezzi</th><th class="dx">Con commissioni</th></tr></thead><tbody id="tabella-grafico"></tbody></table>
+        </details>
+      </div>
+
+      <div class="blocco">
+        <div class="testa">
+          <h3 id="t-book">Chi vende e chi compra adesso</h3>
+          <p class="muted">Le prime 5 offerte in vendita per ciascun lato</p>
+        </div>
+        <div class="lati">
+          <article class="lato" aria-labelledby="t-up">
+            <header><svg class="icona"><use href="#i-su"/></svg><h3 id="t-up">Up</h3><span class="muted">vince se il prezzo sale</span></header>
+            <dl class="prezzi">
+              <div><dt>Vendono a</dt><dd id="ask-up">—</dd></div>
+              <div><dt>Quote a quel prezzo</dt><dd class="piccolo" id="qta-up">—</dd></div>
+              <div><dt>Comprano a</dt><dd class="piccolo" id="bid-up">—</dd></div>
+            </dl>
+            <table class="livelli"><thead><tr><th>Prezzo</th><th class="dx">Quote</th><th><span class="solo-lettori">Profondità</span></th></tr></thead><tbody id="livelli-up"></tbody></table>
+          </article>
+          <article class="lato" aria-labelledby="t-down">
+            <header><svg class="icona"><use href="#i-giu"/></svg><h3 id="t-down">Down</h3><span class="muted">vince se il prezzo scende</span></header>
+            <dl class="prezzi">
+              <div><dt>Vendono a</dt><dd id="ask-down">—</dd></div>
+              <div><dt>Quote a quel prezzo</dt><dd class="piccolo" id="qta-down">—</dd></div>
+              <div><dt>Comprano a</dt><dd class="piccolo" id="bid-down">—</dd></div>
+            </dl>
+            <table class="livelli"><thead><tr><th>Prezzo</th><th class="dx">Quote</th><th><span class="solo-lettori">Profondità</span></th></tr></thead><tbody id="livelli-down"></tbody></table>
+          </article>
+        </div>
+        <p class="specchio" id="specchio">I due lati sono collegati: vendere Up a un prezzo equivale a comprare Down al prezzo che manca per arrivare a 1 $. Per questo la somma resta quasi sempre sopra 1,00 $.</p>
+      </div>
+
+      <div class="blocco due">
+        <div>
+          <h3>Quanto costavano i prezzi Up + Down</h3>
+          <p class="muted" style="font-size:14px;margin-bottom:10px">Senza commissioni, su tutti i controlli dall'avvio del bot</p>
+          <div class="area-grafico" id="area-isto">
+            <svg id="istogramma" height="220" role="img" aria-label="Distribuzione della somma dei prezzi Up più Down"></svg>
+            <div class="suggerimento" id="sugg-isto" hidden></div>
+          </div>
+        </div>
+        <div>
+          <h3>In numeri</h3>
+          <dl class="numeri">
+            <dt>In osservazione da</dt><dd id="n-durata">—</dd>
+            <dt>Controlli</dt><dd id="n-controlli">—</dd>
+            <dt>Mercati seguiti</dt><dd id="n-mercati">—</dd>
+            <dt>Prezzi sotto 1,00 $ (senza commissioni)</dt><dd id="n-sotto">—</dd>
+            <dt>Prezzo più basso visto</dt><dd id="n-min">—</dd>
+            <dt>Costo più basso con commissioni</dt><dd id="n-costo-min">—</dd>
+            <dt>Errori di rete</dt><dd id="n-errori">—</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="blocco">
+        <div class="testa">
+          <h3 id="t-occasioni">Occasioni trovate</h3>
+          <p class="muted">Momenti in cui una coppia costava meno di 1,00 $ commissioni comprese</p>
+        </div>
+        <div id="occasioni"></div>
+      </div>
     </section>
 
-    <section aria-labelledby="t-port">
-      <div class="testa">
-        <h2 id="t-port">Portafoglio virtuale</h2>
-        <span class="pill"><svg class="icona"><use href="#i-occhio"/></svg>Soldi finti, prezzi veri</span>
-        <button class="bottone destra" id="azzera" type="button">Ricomincia da 1.000 €</button>
-      </div>
+    <section class="sezione" id="regole" aria-labelledby="t-regole">
+      <div class="testa"><h2 id="t-regole">Le regole del bot</h2></div>
       <div class="avviso">
         <svg class="icona"><use href="#i-info"/></svg>
         <p id="avviso-testo">Il bot lavora <b>solo mentre questa pagina è aperta</b>: se chiudi la pagina o spegni lo schermo si ferma, e riparte quando torni. I soldi virtuali restano salvati in questo browser.</p>
         <button class="bottone" id="schermo" type="button" aria-pressed="false">Tieni lo schermo acceso</button>
         <p class="negativo" id="avviso-salva" hidden>Questo browser non lascia salvare i dati (forse sei in navigazione privata): il portafoglio si perde quando chiudi la pagina.</p>
-      </div>
-      <div class="conti">
-        <div>
-          <p class="muted">Valore adesso</p>
-          <p class="valore" id="p-valore">—</p>
-          <p class="delta" id="p-delta" data-segno="zero"><span>—</span></p>
-        </div>
-        <dl class="numeri">
-          <dt>Contanti</dt><dd id="p-cassa">—</dd>
-          <dt>In gioco adesso (coppie già contate a 1 $)</dt><dd id="p-gioco">—</dd>
-          <dt>Mercati chiusi</dt><dd id="p-chiusi">—</dd>
-          <dt>Risultato delle coppie Up + Down</dt><dd id="p-coppie">—</dd>
-          <dt>Risultato delle quote senza coppia (scommessa)</dt><dd id="p-scoperte">—</dd>
-          <dt>Commissioni pagate</dt><dd id="p-comm">—</dd>
-        </dl>
       </div>
       <p class="regole" id="p-regole"></p>
       <details class="box-regole" id="box-regole">
@@ -449,122 +771,10 @@ details table { margin-top: 10px; max-width: 640px; }
           </div>
         </form>
       </details>
-      <div class="p-due">
-        <div>
-          <h3>Andamento del valore</h3>
-          <div class="area-grafico" id="area-andamento">
-            <svg id="andamento" height="190" tabindex="0" role="img" aria-label="Valore del portafoglio virtuale dopo ogni mercato chiuso"></svg>
-            <div class="suggerimento" id="sugg-andamento" hidden></div>
-          </div>
-        </div>
-        <div class="aperta">
-          <h3>Mercato in corso</h3>
-          <div id="p-aperta"><p class="muted">Aspetto i prezzi.</p></div>
-        </div>
-      </div>
-      <div class="p-sotto">
-        <h3>Mercati chiusi</h3>
-        <div id="p-chiusi-tabella"></div>
-      </div>
-      <details class="p-sotto">
-        <summary>Tutte le operazioni simulate</summary>
-        <div id="p-operazioni"></div>
-      </details>
-    </section>
-
-    <section aria-labelledby="t-book">
-      <div class="testa">
-        <h2 id="t-book">Chi vende e chi compra adesso</h2>
-        <p class="muted">Le prime 5 offerte in vendita per ciascun lato</p>
-      </div>
-      <div class="lati">
-        <article class="lato" aria-labelledby="t-up">
-          <header><svg class="icona"><use href="#i-su"/></svg><h3 id="t-up">Up</h3><span class="muted">vince se il prezzo sale</span></header>
-          <dl class="prezzi">
-            <div><dt>Vendono a</dt><dd id="ask-up">—</dd></div>
-            <div><dt>Quote a quel prezzo</dt><dd class="piccolo" id="qta-up">—</dd></div>
-            <div><dt>Comprano a</dt><dd class="piccolo" id="bid-up">—</dd></div>
-          </dl>
-          <table class="livelli"><thead><tr><th>Prezzo</th><th class="dx">Quote</th><th><span class="solo-lettori">Profondità</span></th></tr></thead><tbody id="livelli-up"></tbody></table>
-        </article>
-        <article class="lato" aria-labelledby="t-down">
-          <header><svg class="icona"><use href="#i-giu"/></svg><h3 id="t-down">Down</h3><span class="muted">vince se il prezzo scende</span></header>
-          <dl class="prezzi">
-            <div><dt>Vendono a</dt><dd id="ask-down">—</dd></div>
-            <div><dt>Quote a quel prezzo</dt><dd class="piccolo" id="qta-down">—</dd></div>
-            <div><dt>Comprano a</dt><dd class="piccolo" id="bid-down">—</dd></div>
-          </dl>
-          <table class="livelli"><thead><tr><th>Prezzo</th><th class="dx">Quote</th><th><span class="solo-lettori">Profondità</span></th></tr></thead><tbody id="livelli-down"></tbody></table>
-        </article>
-      </div>
-      <p class="specchio" id="specchio">I due lati sono collegati: vendere Up a un prezzo equivale a comprare Down al prezzo che manca per arrivare a 1 $. Per questo la somma resta quasi sempre sopra 1,00 $.</p>
-    </section>
-
-    <section aria-labelledby="t-grafico">
-      <div class="testa">
-        <h2 id="t-grafico">Costo di una coppia nel tempo</h2>
-        <div class="legenda">
-          <span><i class="linea-chiave" style="background:var(--s1)"></i>Con commissioni</span>
-          <span><i class="linea-chiave" style="background:var(--s2)"></i>Solo prezzi</span>
-        </div>
-        <fieldset class="gruppo destra">
-          <legend>Finestra</legend>
-          <div class="segmenti" id="finestra">
-            <label><input type="radio" name="minuti" value="5" checked><span>5 min</span></label>
-            <label><input type="radio" name="minuti" value="15"><span>15 min</span></label>
-            <label><input type="radio" name="minuti" value="60"><span>1 ora</span></label>
-          </div>
-        </fieldset>
-      </div>
-      <div class="area-grafico" id="area-grafico">
-        <svg id="grafico" height="280" tabindex="0" role="img" aria-label="Costo della coppia Up più Down nel tempo. Usa le frecce per scorrere i punti."></svg>
-        <div class="suggerimento" id="sugg-grafico" hidden></div>
-      </div>
-      <details id="dati-grafico">
-        <summary>Mostra gli ultimi controlli in tabella</summary>
-        <table><thead><tr><th>Ora</th><th class="dx">Solo prezzi</th><th class="dx">Con commissioni</th></tr></thead><tbody id="tabella-grafico"></tbody></table>
-      </details>
-    </section>
-
-    <section class="due" aria-label="Statistiche">
-      <div>
-        <div class="testa">
-          <h2>Quanto costavano i prezzi Up + Down</h2>
-          <p class="muted">Senza commissioni, su tutti i controlli da quando hai aperto</p>
-        </div>
-        <div class="area-grafico" id="area-isto">
-          <svg id="istogramma" height="220" role="img" aria-label="Distribuzione della somma dei prezzi Up più Down"></svg>
-          <div class="suggerimento" id="sugg-isto" hidden></div>
-        </div>
-      </div>
-      <div>
-        <div class="testa"><h2>In numeri</h2></div>
-        <dl class="numeri">
-          <dt>In osservazione da</dt><dd id="n-durata">—</dd>
-          <dt>Controlli</dt><dd id="n-controlli">—</dd>
-          <dt>Mercati seguiti</dt><dd id="n-mercati">—</dd>
-          <dt>Prezzi sotto 1,00 $ (senza commissioni)</dt><dd id="n-sotto">—</dd>
-          <dt>Prezzo più basso visto</dt><dd id="n-min">—</dd>
-          <dt>Costo più basso con commissioni</dt><dd id="n-costo-min">—</dd>
-          <dt>Errori di rete</dt><dd id="n-errori">—</dd>
-        </dl>
-      </div>
-    </section>
-
-    <section aria-labelledby="t-occasioni">
-      <div class="testa">
-        <h2 id="t-occasioni">Occasioni trovate</h2>
-        <p class="muted">Momenti in cui una coppia costava meno di 1,00 $ commissioni comprese</p>
-      </div>
-      <div id="occasioni"></div>
-    </section>
-
-    <section aria-labelledby="t-note">
-      <h2 id="t-note" class="solo-lettori">Come leggere i numeri</h2>
       <div class="note">
         <div>
           <h3>Perché 1,00 $</h3>
-          <p>A fine mercato una delle due quote paga 1 $ e l'altra zero. Se una coppia Up + Down costa meno di 1 $, la differenza è guadagno sicuro; se costa di più, è una perdita sicura.</p>
+          <p>A fine mercato una delle due quote paga 1 $ e l'altra zero. Se una coppia Up + Down costa meno di 1 $, la differenza è guadagno; se costa di più, è una perdita.</p>
         </div>
         <div>
           <h3>Le commissioni</h3>
@@ -572,21 +782,21 @@ details table { margin-top: 10px; max-width: 640px; }
         </div>
         <div>
           <h3>Cosa non vede</h3>
-          <p>Un controllo al secondo non vede le occasioni che durano meno: quelle le prendono bot molto più veloci. Questo strumento non compra niente, legge solo i prezzi pubblici.</p>
+          <p>Un controllo al secondo non vede le occasioni che durano meno: quelle le prendono bot molto più veloci. Il sito non compra niente, legge solo i prezzi pubblici.</p>
         </div>
       </div>
-      <div class="registro">
-        <h3>Ultimi eventi</h3>
+      <details class="registro">
+        <summary>Ultimi eventi del bot</summary>
         <ol id="registro"></ol>
-      </div>
+      </details>
     </section>
-  </main>
-  <footer class="piede">
-    <p>Sito non ufficiale, non collegato a Polymarket. Legge solo i prezzi pubblici e fa operazioni con soldi finti: nessun ordine vero, nessun login, nessun consiglio finanziario.</p>
-  </footer>
-</div>
+  </div>
+</main>
+<footer class="piede">
+  <p>Testa o Croce è un sito non ufficiale, non collegato a Polymarket. Legge solo i prezzi pubblici e fa operazioni con soldi finti: nessun ordine vero, nessun login, nessun consiglio finanziario.</p>
+</footer>
 
-<script src="motore.js?v=2026-12-04.5"></script>
+<script src="motore.js?v=2026-12-04.6"></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -614,7 +824,7 @@ function el(tag, attrs = {}, figli = []) {
   for (const [k, v] of Object.entries(attrs)) {
     if (k === "text") n.textContent = v; else n.setAttribute(k, v);
   }
-  for (const f of figli) n.append(f);
+  for (const f of figli.flat()) if (f !== "" && f != null) n.append(f);
   return n;
 }
 function icona(id) {
@@ -622,6 +832,7 @@ function icona(id) {
   s.append(el("svg:use", { href: `#${id}` }));
   return s;
 }
+const durataNome = (d) => (d === "15m" ? "15 min" : "5 min");
 
 let minuti = 5;
 const SPECCHIO_BASE = document.getElementById("specchio").textContent;
@@ -727,7 +938,7 @@ async function cambiaMercato(asset, durata) {
   if (!r.ok) {
     cambioInCorso = null;
     $("#contenuto").classList.remove("in-cambio");
-    if (ultimo) sincronizzaControlli(ultimo);     // rimette la scelta di prima
+    if (ultimo) sincronizzaControlli(ultimo, true);     // rimette la scelta di prima
     statoConnessione("giu", `Cambio non fatto: ${r.errore || "riprova"}`);
   }
 }
@@ -747,16 +958,17 @@ function statoConnessione(stato, frase) {
   testo("#connessione-testo", frase);
 }
 
-function sincronizzaControlli(s) {
+function sincronizzaControlli(s, forza = false) {
   if (cambioInCorso) {
     if (s.asset === cambioInCorso.asset && s.durata === cambioInCorso.durata) {
       cambioInCorso = null;
       $("#contenuto").classList.remove("in-cambio");
     } else return;
   }
-  for (const inp of document.querySelectorAll('#controlli input')) {
-    inp.checked = (inp.name === "asset" && inp.value === s.asset) || (inp.name === "durata" && inp.value === s.durata);
-  }
+  const f = $("#controlli");
+  if (!forza && document.activeElement?.form === f) return;   // non cambiare la scelta mentre la si tocca
+  if (f.elements.asset.value !== s.asset) f.elements.asset.value = s.asset;
+  if (f.elements.durata.value !== s.durata) f.elements.durata.value = s.durata;
 }
 
 /* ---------- disegno */
@@ -769,10 +981,11 @@ function disegna(s) {
   else if (s.motivo === "vuoto") statoConnessione("lento", "Un lato non ha venditori (succede a fine mercato)");
   else if (!c || s.motivo === "mancante") statoConnessione("lento", "Aspetto il prossimo mercato…");
   else if (fermo > 10) statoConnessione("lento", `Prezzi fermi da ${Math.round(fermo)} s`);
-  else statoConnessione("ok", `In diretta · ${NOMI[s.asset]} ${s.durata === "5m" ? "5 min" : "15 min"}`);
+  else statoConnessione("ok", MODO_SERVER ? "In diretta dal server, 24 ore su 24" : "In diretta da questa pagina");
 
   disegnaVerdetto(s, c);
   disegnaMercato(s, c, adesso);
+  disegnaSfondo(s);
   disegnaPortafoglio(s);
   disegnaBook(c);
   disegnaGrafico(s.storico, adesso);
@@ -786,10 +999,9 @@ const SCALA_MIN = 0.94, SCALA_MAX = 1.06;
 const posScala = (v) => `${(Math.min(SCALA_MAX, Math.max(SCALA_MIN, v)) - SCALA_MIN) / (SCALA_MAX - SCALA_MIN) * 100}%`;
 
 function disegnaVerdetto(s, c) {
-  const cifra = $("#costo");
   const esito = $("#esito");
   if (!c) {
-    cifra.firstChild.nodeValue = "—";
+    testo("#costo", "—");
     testo("#dettaglio", "Aspetto il primo prezzo da Polymarket.");
     esito.dataset.stato = "attesa";
     esito.replaceChildren(icona("i-attesa"), el("span", { text: s.motivo === "vuoto"
@@ -802,20 +1014,20 @@ function disegnaVerdetto(s, c) {
     if (min0 == null) testo("#k-minimo", "—");
     return;
   }
-  cifra.firstChild.nodeValue = fmt(c.costo, 3);
+  testo("#costo", `${fmt(c.costo, 3)} $`);
   testo("#nota-rate", fmt(c.fee_rate, 2));
   testo("#nota-cent", fmt(c.fee_rate * 0.25 * 100, 2));
   testo("#nota-soglia", fmt(1 - c.fee_rate / 2, 3));
   testo("#dettaglio",
     `Up ${fmt(c.ask_up)} + Down ${fmt(c.ask_down)} = ${fmt(c.somma)} $, più ${fmt(c.commissioni, 3)} $ di commissioni. ` +
-    `A fine mercato una delle due quote paga 1,00 $.`);
+    `La linea sullo sfondo è questo costo nel mercato in corso.`);
   let frase, stato, ic;
   if (c.coppie > 0) {
     stato = "si"; ic = "i-ok";
     frase = `Occasione: ${fmt(1 - c.costo, 3)} $ di guadagno a coppia, fino a ${quote(c.coppie)} coppie (${fmt(c.profitto)} $ in tutto)`;
   } else {
     stato = "no"; ic = "i-info";
-    frase = `Nessun guadagno: ogni coppia costa ${fmt(c.costo - 1, 3)} $ più di quanto paga`;
+    frase = `Adesso nessun guadagno: ogni coppia costa ${fmt(c.costo - 1, 3)} $ più di quanto paga`;
   }
   if (esito.dataset.stato !== stato || esito.textContent !== frase) {
     esito.dataset.stato = stato;
@@ -838,16 +1050,14 @@ function disegnaVerdetto(s, c) {
 })();
 
 function disegnaMercato(s, c, adesso) {
-  const nome = NOMI[s.asset];
+  testo("#t-mercato", `${NOMI[s.asset] ?? s.asset} · ${durataNome(s.durata)}`);
   if (!c) {
-    testo("#t-mercato", `${nome} Up or Down`);
-    testo("#orario", "Cerco il mercato in corso…");
+    testo("#orario", "cerco il mercato in corso…");
     testo("#conto", "—");
     $("#barra-tempo").firstElementChild.style.width = "0%";
     return;
   }
-  testo("#t-mercato", `${nome} Up or Down`);
-  testo("#orario", `${ora(c.inizio_ts, false)} → ${ora(c.fine_ts, false)} (ora italiana)`);
+  testo("#orario", `${ora(c.inizio_ts, false)}–${ora(c.fine_ts, false)}`);
   const resto = c.fine_ts - adesso;
   const tot = c.fine_ts - c.inizio_ts;
   const mm = Math.floor(Math.max(0, resto) / 60), ss = Math.floor(Math.max(0, resto) % 60);
@@ -856,6 +1066,58 @@ function disegnaMercato(s, c, adesso) {
   const barra = $("#barra-tempo");
   barra.firstElementChild.style.width = `${perc}%`;
   barra.setAttribute("aria-valuenow", String(Math.round(perc)));
+}
+
+/* ---------- lo sfondo del palco: il costo della coppia in questo mercato, da bordo a bordo */
+let firmaSfondo = "";
+function disegnaSfondo(s) {
+  const svg = $("#sfondo"), box = $("#ora");
+  const W = box.clientWidth, H = box.clientHeight;
+  const c = s.ultimo;
+  const slug = c?.slug ?? s.storico.at(-1)?.[3];
+  const punti = slug ? s.storico.filter((p) => p[3] === slug) : [];
+  const firma = `${W}x${H}:${slug}:${punti.length}:${punti.at(-1)?.[0]}:${c?.costo}`;
+  if (firma === firmaSfondo) return;
+  firmaSfondo = firma;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (!c || !punti.length || !W || !H) { svg.replaceChildren(); return; }
+  const x0 = c.inizio_ts, x1 = c.fine_ts;
+  const vals = punti.map((p) => p[2]);
+  let lo = Math.min(0.97, ...vals), hi = Math.max(1.03, ...vals);
+  const margine = (hi - lo) * 0.08; lo -= margine; hi += margine;
+  const alto = H * 0.32, basso = H * 0.6;
+  const X = (t) => (t - x0) / (x1 - x0) * W;
+  const Y = (v) => alto + (hi - v) / (hi - lo) * (basso - alto);
+  const y1 = Y(1);
+  // media mobile su 5 controlli: la linea resta leggibile dietro al testo
+  const lisci = punti.map((p, i) => {
+    const fetta = punti.slice(Math.max(0, i - 2), i + 3);
+    return [p[0], fetta.reduce((a, q) => a + q[2], 0) / fetta.length];
+  });
+  let d = "", area = "", inizio = null, prec = null;
+  for (const [t, v] of lisci) {
+    const x = X(t).toFixed(1), y = Y(v).toFixed(1);
+    if (!prec || t - prec > 6) {
+      if (inizio != null) area += `L${X(prec).toFixed(1)},${H}L${inizio},${H}Z`;
+      d += `M${x},${y}`; area += `M${x},${y}`; inizio = x;
+    } else { d += `L${x},${y}`; area += `L${x},${y}`; }
+    prec = t;
+  }
+  area += `L${X(prec).toFixed(1)},${H}L${inizio},${H}Z`;
+  const ultimoP = lisci.at(-1);
+  const xFine = X(ultimoP[0]);
+  // l'area sfuma verso destra: niente bordo netto all'ora attuale
+  svg.innerHTML =
+    `<defs><linearGradient id="g-sfondo" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0" stop-color="#c7b9a6" stop-opacity=".2"/><stop offset="1" stop-color="#c7b9a6" stop-opacity="0"/></linearGradient>` +
+    `<linearGradient id="g-orizz" gradientUnits="userSpaceOnUse" x1="${Math.max(0, xFine - 90)}" y1="0" x2="${xFine}" y2="0">` +
+    `<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+    `<mask id="m-sfondo" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="url(#g-orizz)"/></mask></defs>` +
+    `<path d="${area}" fill="url(#g-sfondo)" mask="url(#m-sfondo)"/>` +
+    `<line x1="0" x2="${W}" y1="${y1}" y2="${y1}" stroke="rgba(244,242,238,.32)" stroke-width="1" stroke-dasharray="3 5"/>` +
+    `<text x="16" y="${y1 - 7}" font-size="12" fill="#b9b3aa" font-family="system-ui, sans-serif">1,00 $</text>` +
+    `<path d="${d}" fill="none" stroke="#c7b9a6" stroke-opacity=".55" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<circle cx="${xFine}" cy="${Y(ultimoP[1])}" r="4.5" fill="#c7b9a6" stroke="#0a0a0a" stroke-width="2"/>`;
 }
 
 function righeLivelli(tbody, livelli) {
@@ -898,7 +1160,7 @@ let indiceAttivo = null;
 
 function disegnaGrafico(punti, adesso) {
   const svg = $("#grafico");
-  const W = Math.max(320, $("#area-grafico").clientWidth);
+  const W = Math.max(300, $("#area-grafico").clientWidth);
   const H = 280, m = { l: 48, r: 14, t: 14, b: 28 };
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const x0 = adesso - minuti * 60, x1 = adesso;
@@ -1061,7 +1323,7 @@ function disegnaIstogramma(isto) {
     g.append(el("svg:rect", { class: "colpo", x: m.l + fascia * i, y: m.t, width: fascia, height: base - m.t }));
     if (n) {
       const r = Math.min(4, h, larg / 2);
-      g.append(el("svg:path", { class: "colonna", fill: "var(--s2)",
+      g.append(el("svg:path", { class: "colonna", fill: "var(--s7)",
         d: `M${x},${base}V${base - h + r}Q${x},${base - h} ${x + r},${base - h}H${x + larg - r}Q${x + larg},${base - h} ${x + larg},${base - h + r}V${base}Z` }));
     }
     if (n && (n === maxV || k < 100)) {
@@ -1092,15 +1354,33 @@ const dollari = (x) => `${fmt(x)} $`;
 const conSegno = (x, unita) => `${x > 0.004 ? "+" : x < -0.004 ? "−" : ""}${fmt(Math.abs(x))} ${unita}`;
 const classeSegno = (x) => (x > 0.004 ? "positivo" : x < -0.004 ? "negativo" : "");
 function nomeMercato(a) {
-  return `${NOMI[a.asset] ?? a.asset} ${a.durata === "15m" ? "15 min" : "5 min"}, ${ora(a.inizio_ts, false)}–${ora(a.fine_ts, false)}`;
+  return `${NOMI[a.asset] ?? a.asset} ${durataNome(a.durata)}, ${ora(a.inizio_ts, false)}–${ora(a.fine_ts, false)}`;
 }
 function cellaSegno(x, unita = "$") {
-  return el("td", { class: `dx ${classeSegno(x)}`, text: conSegno(x, unita) });
+  return el("td", { class: `dx forte ${classeSegno(x)}`, text: conSegno(x, unita) });
 }
-function impostaSegno(sel, x, unita) {
+function impostaSegno(sel, x, unita, base = "") {
   const n = $(sel);
-  testo(sel, conSegno(x, unita));
-  n.className = classeSegno(x);
+  testo(sel, x == null ? "—" : conSegno(x, unita));
+  const cl = `${base} ${x == null ? "" : classeSegno(x)}`.trim();
+  if (n.className !== cl) n.className = cl;
+}
+
+/* il numero sulla destra del palco sale e il simbolo si riempie quando chiude un mercato */
+const contiRotaia = {};
+function aggiornaRotaia(sel, n) {
+  const a = $(sel), b = a.querySelector("b");
+  const t = n == null ? "—" : String(n);
+  if (b.textContent !== t) {
+    b.textContent = t;
+    if (contiRotaia[sel] != null && n > contiRotaia[sel]) {
+      a.classList.remove("scatto");
+      void a.offsetWidth;          // fa ripartire l'animazione
+      a.classList.add("scatto");
+    }
+  }
+  a.setAttribute("aria-label", `${n ?? "nessun dato"} ${a.querySelector("span").textContent.toLowerCase()}`);
+  contiRotaia[sel] = n;
 }
 
 function disegnaPortafoglio(s) {
@@ -1108,21 +1388,25 @@ function disegnaPortafoglio(s) {
   if (!p) return;
   const cfg = p.config;
   $("#avviso-salva").hidden = p.salvataggio_ok !== false;
-  testo("#p-valore", euro(p.valore_eur));
+  testo("#v-valore", euro(p.valore_eur));
   const d = p.risultato_eur, pct = d / p.capitale_eur * 100;
   const segno = d > 0.004 ? "piu" : d < -0.004 ? "meno" : "zero";
-  const delta = $("#p-delta");
-  const frase = `${conSegno(d, "€")} (${conSegno(pct, "%").replace(" %", "%")}) dall'inizio`;
+  const delta = $("#v-delta");
+  const frase = `${conSegno(d, "€")} (${conSegno(pct, "%").replace(" %", "%")}) da ${fmt(p.capitale_eur, 0)} €`;
   if (delta.dataset.segno !== segno || delta.textContent !== frase) {
     delta.dataset.segno = segno;
     const figli = [el("span", { text: frase })];
     if (segno !== "zero") figli.unshift(icona(segno === "piu" ? "i-su" : "i-giu"));
     delta.replaceChildren(...figli);
   }
+  aggiornaRotaia("#r-vinti", p.vinti);
+  aggiornaRotaia("#r-persi", p.persi);
+  aggiornaRotaia("#r-attesa", p.in_attesa ?? 0);
+
   testo("#p-cassa", `${dollari(p.cassa_usd)} (${euro(p.cassa_usd * p.tasso)})`);
   testo("#p-gioco", dollari(p.in_gioco_usd));
   testo("#p-chiusi", p.mercati_chiusi
-    ? `${p.mercati_chiusi}: ${p.vinti} in guadagno, ${p.persi} in perdita` + (p.in_attesa ? `, ${p.in_attesa} in attesa del vincitore` : "")
+    ? `${p.mercati_chiusi} (${p.vinti} vinti, ${p.persi} persi` + (p.in_attesa ? `, ${p.in_attesa} in arrivo)` : ")")
     : "ancora nessuno");
   impostaSegno("#p-coppie", p.da_coppie_eur, "€");
   impostaSegno("#p-scoperte", p.da_scoperte_eur, "€");
@@ -1138,16 +1422,21 @@ function disegnaPortafoglio(s) {
          " dalla fine la coppia non è completa, compra l'altro lato al prezzo che c'è: ogni mercato finisce con Up e Down insieme, in guadagno o in perdita, ma senza scommessa."]
       : [" Se l'altro lato non scende abbastanza, il primo resta una scommessa."];
     regole.replaceChildren(
-      "Regole: compra il lato che si vende a ", el("b", { text: `${fmt(cfg.primo_lato_max)} $` }),
+      "Compra il lato che si vende a ", el("b", { text: `${fmt(cfg.primo_lato_max)} $` }),
       " o meno, poi l'altro quando la coppia costa al massimo ", el("b", { text: `${fmt(cfg.coppia_max)} $` }),
       " (commissioni a parte).", ...copertura,
       ` Al massimo ${fmt(cfg.spesa_max_per_mercato_usd, 0)} $ per mercato, niente nuovi ingressi negli ultimi ${secondiStop(cfg)} secondi. ` +
       `Capitale: ${euro(p.capitale_eur)} = ${dollari(p.capitale_usd)}, cambio ${p.tasso_fonte}. ` +
-      "Compra ai prezzi in vendita veri, ma senza la concorrenza degli altri bot: nella realtà andrebbe peggio. Le regole si cambiano qui sotto."
+      "Compra ai prezzi in vendita veri, ma senza la concorrenza degli altri bot: nella realtà andrebbe peggio."
     );
   }
+  const [stat, giorni] = p.statistiche ? [p.statistiche, p.per_giorno || []] : Motore._test.riassuntoChiusi(p.chiusi);
   disegnaAperta(s, p, cfg);
   disegnaAndamento(p.andamento, p.capitale_eur, s.ora);
+  disegnaStatistiche(s, p, stat);
+  disegnaBarre(p.chiusi, p.tasso);
+  disegnaGiorni(giorni, p.tasso);
+  disegnaRischio(s, p, stat, cfg);
   disegnaChiusi(p.chiusi);
   disegnaOperazioni(p.operazioni);
 }
@@ -1225,7 +1514,7 @@ let geoAnd = null;
 function disegnaAndamento(punti, capitale, adesso) {
   const svg = $("#andamento");
   const W = Math.max(300, $("#area-andamento").clientWidth);
-  const H = 190, m = { l: 74, r: 16, t: 14, b: 26 };
+  const H = 200, m = { l: 78, r: 16, t: 14, b: 26 };
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const vals = punti.map((p) => p[1]);
   let lo = Math.min(capitale, ...vals), hi = Math.max(capitale, ...vals);
@@ -1238,6 +1527,7 @@ function disegnaAndamento(punti, capitale, adesso) {
   for (const v of [hi - pad * 0.5, capitale, lo + pad * 0.5]) {
     const y = Math.round(Y(v)) + 0.5;
     const rif = v === capitale;
+    if (!rif && Math.abs(Y(v) - Y(capitale)) < 16) continue;     // etichette troppo vicine: tiene quella del capitale
     parti.push(`<line class="${rif ? "rif" : "griglia"}" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/>`);
     parti.push(`<text class="tick" x="${m.l - 8}" y="${y + 4}" text-anchor="end">${euro(v)}</text>`);
   }
@@ -1286,6 +1576,241 @@ svgAnd.addEventListener("pointerleave", () => mostraAndamento(null));
 svgAnd.addEventListener("focus", () => geoAnd?.punti.length && mostraAndamento(geoAnd.punti.length - 1));
 svgAnd.addEventListener("blur", () => mostraAndamento(null));
 
+/* ---------- statistiche */
+function disegnaStatistiche(s, p, st) {
+  const t = p.tasso;
+  const mv = st.vinti ? st.somma_vinti_usd / st.vinti * t : null;
+  const mp = st.persi ? st.somma_persi_usd / st.persi * t : null;
+  const peggiore = st.peggiore_usd != null ? st.peggiore_usd * t : null;
+  if (st.finiti) {
+    testo("#s-perc", `${fmt(st.vinti / st.finiti * 100, 0)}%`);
+    testo("#s-perc-sotto", `${st.vinti} su ${st.finiti}` + (st.persi ? `, ${st.persi} in perdita` : ", nessuno in perdita"));
+  } else {
+    testo("#s-perc", "—");
+    testo("#s-perc-sotto", "dopo il primo mercato chiuso");
+  }
+  impostaSegno("#s-media-v", mv, "€", "cifra");
+  impostaSegno("#s-media-p", mp, "€", "cifra");
+  testo("#s-media-p-sotto", mp == null ? (st.finiti ? "nessun mercato perso finora" : "per mercato perso") : "per mercato perso");
+  impostaSegno("#s-peggiore", peggiore, "€", "cifra");
+  testo("#s-peggiore-sotto", peggiore != null && mv ? `quanto ${fmt(Math.abs(peggiore) / mv, 1)} guadagni medi` : " ");
+  const secondi = s.ora - p.creato;
+  if (secondi >= 900) {
+    impostaSegno("#s-ora", p.risultato_eur / (secondi / 3600), "€", "cifra");
+    testo("#s-ora-sotto", `media su ${durataTesto(secondi)}`);
+  } else {
+    impostaSegno("#s-ora", null, "€", "cifra");
+    testo("#s-ora-sotto", "serve almeno un quarto d'ora");
+  }
+}
+
+/* ---------- grafico dei mercati: una barra per mercato chiuso */
+let geoBarre = null, iBarra = null, firmaBarre = "";
+function passoBello(x) {
+  const e = 10 ** Math.floor(Math.log10(x)), f = x / e;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e;
+}
+function disegnaBarre(chiusi, tasso) {
+  const svg = $("#barre");
+  const W = Math.max(300, $("#area-barre").clientWidth), H = 230;
+  const lista = [...chiusi].reverse();                    // dal più vecchio al più nuovo
+  const firma = JSON.stringify(lista.map((c) => [c.slug, c.risultato, !!c.in_attesa])) + W + tasso;
+  if (firma === firmaBarre) return;
+  firmaBarre = firma;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (!lista.length) {
+    testo("#barre-nota", "Una barra per ogni mercato chiuso.");
+    svg.innerHTML = `<text class="vuoto-grafico" x="${W / 2}" y="${H / 2}" text-anchor="middle">Il primo mercato chiuso compare qui</text>`;
+    geoBarre = null;
+    return;
+  }
+  testo("#barre-nota", `Gli ultimi ${lista.length} mercati chiusi, dal più vecchio (a sinistra) al più nuovo. L'altezza della barra è il risultato in euro.`);
+  const m = { l: 52, r: 6, t: 20, b: 20 };
+  const v = lista.map((c) => (c.in_attesa ? 0 : c.risultato * tasso));
+  let lo = Math.min(0, ...v), hi = Math.max(0, ...v);
+  if (hi - lo < 2) hi = lo + 2;
+  const pad = (hi - lo) * 0.1;
+  if (lo < 0) lo -= pad;
+  hi += pad;
+  const Y = (x) => m.t + (hi - x) / (hi - lo) * (H - m.t - m.b);
+  const fascia = (W - m.l - m.r) / lista.length;
+  const larg = Math.max(2, Math.min(20, fascia - 2));
+  const parti = [];
+  const passo = passoBello((hi - lo) / 4);
+  for (let x = Math.ceil(lo / passo) * passo; x <= hi + 1e-9; x += passo) {
+    const y = Math.round(Y(x)) + 0.5;
+    if (Math.abs(x) > 1e-9) parti.push(`<line class="griglia" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/>`);
+    parti.push(`<text class="tick" x="${m.l - 8}" y="${y + 4}" text-anchor="end">${Math.abs(x) < 1e-9 ? "0 €" : `${x > 0 ? "+" : "−"}${fmt(Math.abs(x), 0)} €`}</text>`);
+  }
+  parti.push(`<g id="strato-barre"></g>`);
+  const y0 = Y(0);
+  lista.forEach((c, i) => {
+    const x = m.l + fascia * i + (fascia - larg) / 2;
+    if (c.in_attesa) {
+      parti.push(`<rect class="b-attesa" x="${x + 0.75}" y="${y0 - 5}" width="${Math.max(1, larg - 1.5)}" height="10" rx="2"/>`);
+      return;
+    }
+    const y1 = Y(v[i]), h = Math.abs(y1 - y0);
+    if (h < 0.5) return;
+    const r = Math.min(4, h, larg / 2);
+    const su = v[i] > 0;
+    const d = su
+      ? `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + larg - r}Q${x + larg},${y1} ${x + larg},${y1 + r}V${y0}Z`
+      : `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + larg - r}Q${x + larg},${y1} ${x + larg},${y1 - r}V${y0}Z`;
+    parti.push(`<path class="${su ? "b-piu" : "b-meno"}" d="${d}"/>`);
+  });
+  parti.push(`<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${Math.round(y0) + 0.5}" y2="${Math.round(y0) + 0.5}"/>`);
+  // etichette solo sul mercato migliore e sul peggiore
+  const iMax = v.indexOf(Math.max(...v)), iMin = v.indexOf(Math.min(...v));
+  const etichetta = (i, sopra) => {
+    const cx = Math.min(W - m.r - 30, Math.max(m.l + 30, m.l + fascia * (i + 0.5)));
+    const y = sopra ? Y(v[i]) - 6 : Y(v[i]) + 15;
+    parti.push(`<text class="etichetta-barra" x="${cx}" y="${y}" text-anchor="middle">${conSegno(v[i], "€")}</text>`);
+  };
+  if (v[iMax] > 0) etichetta(iMax, true);
+  if (v[iMin] < 0) etichetta(iMin, false);
+  svg.innerHTML = parti.join("");
+  geoBarre = { lista, v, fascia, m, W, H, Y, y0 };
+  if (iBarra != null) mostraBarra(Math.min(iBarra, lista.length - 1));
+}
+function mostraBarra(i) {
+  const g = $("#strato-barre"), sug = $("#sugg-barre");
+  if (!geoBarre || i == null || i < 0) { g?.replaceChildren(); sug.hidden = true; return; }
+  iBarra = i;
+  const { lista, v, fascia, m, W, H } = geoBarre;
+  const c = lista[i];
+  const x = m.l + fascia * i;
+  g.replaceChildren(el("svg:rect", { class: "fascia-attiva", x, y: m.t - 8, width: fascia, height: H - m.t - m.b + 16, rx: 3 }));
+  const vincitore = c.vincitore ? `Ha vinto ${c.vincitore === "up" ? "Up" : "Down"}` : "Vincitore in arrivo";
+  const valore = c.in_attesa
+    ? el("div", { class: "riga" }, [el("b", { text: "in arrivo" }), el("span", { text: "quote senza coppia" })])
+    : el("div", { class: "riga" }, [el("b", { class: classeSegno(v[i]), text: conSegno(v[i], "€") }), el("span", { text: conSegno(c.risultato, "$") })]);
+  sug.replaceChildren(el("div", { class: "quando", text: nomeMercato(c) }), el("div", { class: "muted", text: vincitore }), valore);
+  sug.hidden = false;
+  const sw = sug.offsetWidth, cx = x + fascia / 2;
+  sug.style.left = `${Math.min(W - sw, Math.max(0, cx - sw / 2))}px`;
+  sug.style.top = `${Math.max(0, Math.min(geoBarre.Y(Math.max(v[i], 0)), geoBarre.y0) - 92)}px`;
+}
+const svgBarre = $("#barre");
+svgBarre.addEventListener("pointermove", (e) => {
+  if (!geoBarre) return;
+  const r = svgBarre.getBoundingClientRect();
+  const px = (e.clientX - r.left) * (geoBarre.W / r.width);
+  const i = Math.floor((px - geoBarre.m.l) / geoBarre.fascia);
+  mostraBarra(i < 0 || i >= geoBarre.lista.length ? null : i);
+});
+svgBarre.addEventListener("pointerleave", () => { iBarra = null; mostraBarra(null); });
+svgBarre.addEventListener("focus", () => { if (geoBarre) mostraBarra(geoBarre.lista.length - 1); });
+svgBarre.addEventListener("blur", () => { iBarra = null; mostraBarra(null); });
+svgBarre.addEventListener("keydown", (e) => {
+  if (!geoBarre) return;
+  const n = geoBarre.lista.length;
+  let i = iBarra ?? n - 1;
+  if (e.key === "ArrowLeft") i = Math.max(0, i - 1);
+  else if (e.key === "ArrowRight") i = Math.min(n - 1, i + 1);
+  else if (e.key === "Home") i = 0;
+  else if (e.key === "End") i = n - 1;
+  else if (e.key === "Escape") { iBarra = null; return mostraBarra(null); }
+  else return;
+  e.preventDefault();
+  mostraBarra(i);
+});
+
+/* ---------- risultati per giorno */
+function nomeGiorno(g) {
+  const [a, m, d] = g.split("-").map(Number);
+  const data = new Date(a, m - 1, d);
+  const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+  const diff = Math.round((oggi - data) / 86400000);
+  if (diff === 0) return "Oggi";
+  if (diff === 1) return "Ieri";
+  const t = data.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+let firmaGiorni = null;
+function disegnaGiorni(giorni, tasso) {
+  const firma = JSON.stringify(giorni) + tasso + new Date().toDateString();
+  if (firma === firmaGiorni) return;
+  firmaGiorni = firma;
+  const box = $("#giorni");
+  if (!giorni.length) {
+    box.replaceChildren(el("p", { class: "muted", text: "Il primo giorno compare quando chiude il primo mercato." }));
+    return;
+  }
+  const testa = el("tr", {}, ["Giorno", "Mercati", "Vinti", "Persi", "Risultato"]
+    .map((t, i) => el("th", { class: i ? "dx" : "", text: t })));
+  const righe = giorni.map((g) => el("tr", {}, [
+    el("td", { class: "forte", text: nomeGiorno(g.giorno) }),
+    el("td", { class: "dx", text: g.in_attesa ? `${g.mercati} (${g.in_attesa} in arrivo)` : String(g.mercati) }),
+    el("td", { class: "dx", text: String(g.vinti) }),
+    el("td", { class: "dx", text: String(g.persi) }),
+    cellaSegno(g.risultato_usd * tasso, "€"),
+  ]));
+  box.replaceChildren(el("div", { class: "scorri" }, [el("table", {}, [el("thead", {}, [testa]), el("tbody", {}, righe)])]),
+    el("p", { class: "nota-tabella", text: "Giorni all'ora italiana. Il risultato conta solo i mercati chiusi, non quello in corso." }));
+}
+
+/* ---------- il rischio, con i numeri veri del bot */
+let firmaRischio = "";
+function disegnaRischio(s, p, st, cfg) {
+  const t = p.tasso;
+  const mv = st.vinti ? st.somma_vinti_usd / st.vinti * t : null;
+  const mp = st.persi ? st.somma_persi_usd / st.persi * t : null;
+  const secondi = s.ora - p.creato;
+  const firma = JSON.stringify([st, cfg, Math.round(p.risultato_eur), Math.floor(secondi / 600)]);
+  if (firma === firmaRischio) return;
+  firmaRischio = firma;
+  const b = (x, cl = "") => el("b", cl ? { class: cl, text: x } : { text: x });
+  const parti = [];
+  if (!st.finiti) {
+    parti.push(el("p", { text: "Quando chiudono i primi mercati, qui trovi il conto con i numeri veri del bot: quanto si vince, quanto si perde e perché." }));
+  } else {
+    parti.push(el("p", {}, [
+      "Su ", b(`${st.finiti} mercati chiusi`), ", ", b(`${st.vinti} sono finiti in guadagno`),
+      mv != null ? [" (in media ", b(conSegno(mv, "€"), "positivo"), ")"] : "",
+      " e ", b(`${st.persi} in perdita`),
+      mp != null ? [" (in media ", b(conSegno(mp, "€"), "negativo"), ")"] : "", ".",
+    ]));
+    if (mv != null && mp != null) {
+      const k = Math.abs(mp) / mv;
+      const max = Math.max(mv, Math.abs(mp));
+      const riga = (nome, x, cl) => el("div", { class: "c-riga" }, [
+        el("span", { class: "c-nome", text: nome }),
+        el("span", { class: "c-barra" }, [el("i", { class: cl, style: `width:${Math.abs(x) / max * 100}%` })]),
+        el("b", { class: cl === "b-piu" ? "positivo" : "negativo", text: conSegno(x, "€") }),
+      ]);
+      parti.push(el("div", { class: "confronto", role: "img",
+        "aria-label": `Guadagno medio ${conSegno(mv, "euro")}, perdita media ${conSegno(mp, "euro")}` }, [
+        riga("Guadagno medio", mv, "b-piu"), riga("Perdita media", mp, "b-meno")]));
+      parti.push(el("p", {}, [
+        "Una perdita media si mangia circa ", b(`${fmt(k, 1)} mercati vinti`), ". ",
+        "Per questo vincere quasi sempre non basta: poche perdite possono cancellare tante vincite piccole.",
+      ]));
+    } else if (!st.persi) {
+      parti.push(el("p", { text: "Finora nessun mercato in perdita. Non vuol dire che non succederà: basta un mercato in cui l'altro lato non scende abbastanza." }));
+    }
+  }
+  parti.push(el("p", {}, cfg.copri_sempre ? [
+    "Perché si perde: il bot compra prima il lato che costa ", b(`${fmt(cfg.primo_lato_max)} $`), " o meno, poi aspetta che anche l'altro scenda, finché la coppia costa al massimo ",
+    b(`${fmt(cfg.coppia_max)} $`), ". Se l'altro lato non scende, a ", b(`${cfg.copertura_ultimi_secondi} secondi`),
+    " dalla fine lo compra al prezzo che c'è. Così la coppia può costare più di 1 $, ma a fine mercato paga sempre 1 $: la differenza è persa.",
+  ] : [
+    "Perché si perde: il bot compra prima il lato che costa ", b(`${fmt(cfg.primo_lato_max)} $`), " o meno, poi aspetta che anche l'altro scenda. ",
+    "Se non scende, il primo lato resta da solo: se vince paga 1 $ a quota, se perde vale zero e si perde tutto quello che è costato.",
+  ]));
+  if (st.persi_scoperti) {
+    parti.push(el("p", {}, [b(`${st.persi_scoperti} dei ${st.persi} mercati persi`), " avevano anche quote senza coppia: quelle valgono zero se vince l'altro lato."]));
+  }
+  if (secondi >= 900) {
+    parti.push(el("p", {}, [
+      "Finora il portafoglio ha fatto ", b(conSegno(p.risultato_eur, "€"), classeSegno(p.risultato_eur)), ` in ${durataTesto(secondi)}. `,
+      "È una media su pochi mercati, non una promessa: una serie di perdite può cancellarla. E nella realtà andrebbe peggio, perché bot più veloci comprano i prezzi bassi prima.",
+    ]));
+  }
+  $("#rischio-testo").replaceChildren(...parti);
+}
+
+/* ---------- mercati chiusi e operazioni */
 let firmaChiusi = null;
 function disegnaChiusi(chiusi) {
   const firma = JSON.stringify(chiusi);
@@ -1309,8 +1834,7 @@ function disegnaChiusi(chiusi) {
     el("td", { class: "dx", text: dollari(r.incassato) }),
     r.in_attesa ? el("td", { class: "dx muted", text: "in arrivo" }) : cellaSegno(r.risultato),
   ]));
-  box.replaceChildren(el("div", { class: "scorri" }, [el("table", {}, [el("thead", {}, [testa]), el("tbody", {}, righe)])]),
-    el("p", { class: "specchio", text: "Importi in dollari (USDC), la moneta di Polymarket." }));
+  box.replaceChildren(el("div", { class: "scorri" }, [el("table", {}, [el("thead", {}, [testa]), el("tbody", {}, righe)])]));
 }
 
 let firmaOp = null;
@@ -1475,7 +1999,7 @@ function disegnaOccasioni(ep) {
   const totale = ep.reduce((a, e) => a + e.profitto_max, 0);
   box.replaceChildren(
     el("div", { class: "scorri" }, [el("table", {}, [el("thead", {}, [testa]), el("tbody", {}, righe)])]),
-    el("p", { class: "specchio", text: `Profitto teorico totale: ${fmt(totale)} $, solo se le avessi prese tutte, per intero, prima di chiunque altro.` }),
+    el("p", { class: "nota-tabella", text: `Profitto teorico totale: ${fmt(totale)} $, solo se le avessi prese tutte, per intero, prima di chiunque altro.` }),
   );
 }
 
@@ -1488,8 +2012,41 @@ function disegnaRegistro(righe) {
   if (!righe.length) ol.replaceChildren(el("li", { text: "Ancora niente." }));
 }
 
-new ResizeObserver(() => { if (ultimo) { firmaIsto = ""; disegnaGrafico(ultimo.storico, ultimo.ora); disegnaIstogramma(ultimo.riepilogo.istogramma); } })
-  .observe($("#area-grafico"));
+/* ---------- schede: segna la sezione che si sta guardando */
+const SEZIONI = [["ora", "ora"], ["soldi", "soldi"], ["statistiche", "statistiche"], ["rischio", "statistiche"],
+  ["mercati", "mercati"], ["prezzi", "mercati"], ["regole", "regole"]];
+function segnaScheda() {
+  const linea = window.innerHeight * 0.35;
+  let attiva = "ora";
+  for (const [id, scheda] of SEZIONI) {
+    const n = document.getElementById(id);
+    if (n && n.getBoundingClientRect().top <= linea) attiva = scheda;
+  }
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) attiva = "regole";
+  for (const a of document.querySelectorAll(".schede a")) {
+    if (a.getAttribute("href") === `#${attiva}`) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
+  }
+}
+let rafScheda = 0;
+addEventListener("scroll", () => { if (!rafScheda) rafScheda = requestAnimationFrame(() => { rafScheda = 0; segnaScheda(); }); }, { passive: true });
+segnaScheda();
+
+let largPrima = "";
+new ResizeObserver(() => {
+  const misura = `${$("#contenuto").clientWidth}x${$("#ora").clientHeight}`;
+  if (misura === largPrima) return;
+  largPrima = misura;
+  if (!ultimo) return;
+  firmaIsto = ""; firmaBarre = ""; firmaSfondo = "";
+  disegnaGrafico(ultimo.storico, ultimo.ora);
+  disegnaIstogramma(ultimo.riepilogo.istogramma);
+  disegnaSfondo(ultimo);
+  if (ultimo.sim) {
+    disegnaBarre(ultimo.sim.chiusi, ultimo.sim.tasso);
+    disegnaAndamento(ultimo.sim.andamento, ultimo.sim.capitale_eur, ultimo.ora);
+  }
+}).observe($("#contenuto"));
 
 if (MODO_SERVER) {
   // Il bot gira sul server: qui si guarda soltanto, niente schermo da tenere acceso.
@@ -1505,7 +2062,7 @@ if (MODO_SERVER) {
 
 /* Quando pubblico una versione nuova della pagina, le schede aperte si ricaricano da sole
    (altrimenti una scheda lasciata aperta continua con la versione vecchia). */
-const VERSIONE_PAGINA = "2026-12-04.5";
+const VERSIONE_PAGINA = "2026-12-04.6";
 async function controllaVersione() {
   if (document.hidden) return;
   const attivo = document.activeElement;

@@ -1,6 +1,6 @@
-# Monitor Up or Down (simulazione)
+# Testa o Croce (simulazione)
 
-Pagina web che segue i mercati "Up or Down" di Polymarket (Bitcoin, Ethereum, Solana, XRP,
+Pagina web (prima si chiamava "Monitor Up or Down") che segue i mercati "Up or Down" di Polymarket (Bitcoin, Ethereum, Solana, XRP,
 5 o 15 minuti) e prova con **soldi finti** la strategia "compra Up e Down insieme".
 
 - **Sola lettura:** legge solo i prezzi pubblici di Polymarket (e il cambio USDC/EUR di Kraken).
@@ -10,6 +10,10 @@ Pagina web che segue i mercati "Up or Down" di Polymarket (Bitcoin, Ethereum, So
   il server: puoi chiuderla, il bot continua.
 - **Comandi col PIN:** «Ricomincia», cambio di moneta/durata e regole chiedono un PIN.
   Guardare non lo chiede.
+- **Nella pagina:** il mercato in corso a tutto schermo (conto alla rovescia, costo della coppia,
+  vinti/persi/in arrivo), il portafoglio, le statistiche (quanti mercati vinti, guadagno medio,
+  perdita più grande, guadagno all'ora), una barra per ogni mercato chiuso, i risultati per
+  giorno e il rischio spiegato con i numeri veri del bot. Tema chiaro o scuro come il telefono.
 
 ## Le regole del bot (modificabili nella pagina)
 

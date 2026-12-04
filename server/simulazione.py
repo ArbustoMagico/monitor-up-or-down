@@ -24,7 +24,7 @@ import math
 import os
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from monitor import commissione, http_json
@@ -152,6 +152,44 @@ def _valore_posizione(pos: dict) -> float:
         if extra > 1e-9:
             valore += extra * _costo(lato) / lato["quote"]
     return valore
+
+
+try:                                    # i giorni si contano all'ora italiana
+    from zoneinfo import ZoneInfo
+    FUSO_ITALIA = ZoneInfo("Europe/Rome")
+except Exception:                       # senza il database dei fusi: ora solare italiana
+    FUSO_ITALIA = timezone(timedelta(hours=1))
+
+
+def riassunto_chiusi(chiusi: list[dict]) -> tuple[dict, list[dict]]:
+    """Statistiche su TUTTI i mercati chiusi e risultato giorno per giorno (ora italiana).
+    I mercati che aspettano ancora il vincitore non contano come vinti o persi."""
+    finiti = [c for c in chiusi if not c.get("in_attesa")]
+    vinti = [c["risultato"] for c in finiti if c["risultato"] > 0]
+    persi = [c["risultato"] for c in finiti if c["risultato"] < 0]
+    stat = {
+        "finiti": len(finiti), "vinti": len(vinti), "persi": len(persi),
+        "pari": len(finiti) - len(vinti) - len(persi),
+        "somma_vinti_usd": sum(vinti), "somma_persi_usd": sum(persi),
+        "migliore_usd": max(vinti) if vinti else None,
+        "peggiore_usd": min(persi) if persi else None,
+        "persi_scoperti": sum(1 for c in finiti if c["risultato"] < 0 and c.get("scoperte", 0) >= 0.01),
+    }
+    giorni: dict[str, dict] = {}
+    for c in chiusi:
+        g = datetime.fromtimestamp(c["fine_ts"], FUSO_ITALIA).strftime("%Y-%m-%d")
+        d = giorni.setdefault(g, {"giorno": g, "mercati": 0, "vinti": 0, "persi": 0,
+                                  "in_attesa": 0, "risultato_usd": 0.0})
+        d["mercati"] += 1
+        if c.get("in_attesa"):
+            d["in_attesa"] += 1
+            continue
+        d["risultato_usd"] += c["risultato"]
+        if c["risultato"] > 0:
+            d["vinti"] += 1
+        elif c["risultato"] < 0:
+            d["persi"] += 1
+    return stat, sorted(giorni.values(), key=lambda d: d["giorno"], reverse=True)
 
 
 class Simulatore:
@@ -397,6 +435,7 @@ class Simulatore:
             tasso = p["tasso"]
             valore = self._valore_usd()
             chiusi = p["chiusi"]
+            stat, per_giorno = riassunto_chiusi(chiusi)
             aperte = []
             for pos in p["aperte"].values():
                 up, down = pos["up"], pos["down"]
@@ -430,6 +469,8 @@ class Simulatore:
                 "da_scoperte_eur": sum(c["da_scoperte"] for c in chiusi) * tasso,
                 "commissioni_eur": sum(c["commissioni"] for c in chiusi) * tasso,
                 "coperti": sum(1 for c in chiusi if c["scoperte"] < 0.01),
+                "statistiche": stat,
+                "per_giorno": per_giorno[:60],
                 "aperte": aperte,
                 "chiusi": chiusi[-60:][::-1],
                 "operazioni": p["operazioni"][-80:][::-1],

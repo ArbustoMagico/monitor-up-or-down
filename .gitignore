@@ -2,3 +2,8 @@ __pycache__/
 server/portafoglio*.json
 server/*.lock
 server/*.tmp
+
+# note di design locali (non pubblicate)
+.impeccable/
+PRODUCT.md
+DESIGN.md
