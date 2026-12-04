@@ -42,3 +42,5 @@ Sito non ufficiale, non collegato a Polymarket. Non è un consiglio finanziario.
   - `.github/workflows/backup.yml` ogni 15 minuti salva il portafoglio nel ramo `dati`
     (e intanto lo tiene sveglio). Se Render riavvia, il bot riparte dall'ultimo backup.
 - `server/pin.hash` contiene solo l'impronta del PIN, non il PIN.
+- Render non si aggiorna da solo quando cambia il codice (il repository è collegato come
+  pubblico): dopo una modifica serve «Manual Deploy → Deploy latest commit».
