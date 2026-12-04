@@ -158,14 +158,12 @@ section:last-of-type { border-bottom: 0; }
   transition: left .6s cubic-bezier(.16, 1, .3, 1);
 }
 .segno.minimo { width: 2px; height: 18px; margin: -9px 0 0 -1px; background: var(--ink-2); border-radius: 1px; }
-.segno.video { width: 10px; height: 10px; margin: -5px 0 0 -5px; transform: rotate(45deg); border: 2px solid var(--ink-2); background: var(--page); }
 .segno[hidden] { display: none; }
 .chiave { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--ink-2); margin: 6px 8px 0; }
 .chiave > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 .chiave b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .k-adesso { width: 10px; height: 10px; border-radius: 50%; background: var(--s1); }
 .k-minimo { width: 2px; height: 12px; background: var(--ink-2); }
-.k-video { width: 8px; height: 8px; transform: rotate(45deg); border: 1.5px solid var(--ink-2); }
 .k-zona { width: 14px; height: 8px; border-radius: 2px; background: var(--good-wash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent); }
 
 /* ---------- order book */
@@ -395,14 +393,12 @@ details table { margin-top: 10px; max-width: 640px; }
           <div class="zona guadagno" style="width:50%"></div>
           <div class="zona perdita" style="width:50%"></div>
           <div class="soglia" style="left:50%"></div>
-          <div class="segno video" id="segno-video"></div>
           <div class="segno minimo" id="segno-minimo" hidden></div>
           <div class="segno adesso" id="segno-adesso" hidden></div>
         </div>
         <div class="chiave">
           <span><i class="k-adesso"></i>Adesso <b id="k-adesso">—</b></span>
           <span><i class="k-minimo"></i>Minimo visto <b id="k-minimo">—</b></span>
-          <span><i class="k-video"></i>Esempio del video <b>0,975 $</b> <span class="muted">(0,45 + 0,50 + commissioni)</span></span>
           <span><i class="k-zona"></i>Sotto 1,00 $ si guadagna</span>
         </div>
       </div>
@@ -590,7 +586,7 @@ details table { margin-top: 10px; max-width: 640px; }
   </footer>
 </div>
 
-<script src="motore.js?v=2026-12-04.3"></script>
+<script src="motore.js?v=2026-12-04.4"></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -834,7 +830,6 @@ function disegnaVerdetto(s, c) {
   mm.hidden = min == null;
   if (min != null) { mm.style.left = posScala(min); testo("#k-minimo", `${fmt(min, 3)} $`); }
 }
-$("#segno-video").style.left = posScala(0.975);
 (function tacche() {
   const b = $("#binario");
   for (let v = SCALA_MIN; v <= SCALA_MAX + 1e-9; v += 0.02) {
@@ -1143,7 +1138,7 @@ function disegnaPortafoglio(s) {
          " dalla fine la coppia non è completa, compra l'altro lato al prezzo che c'è: ogni mercato finisce con Up e Down insieme, in guadagno o in perdita, ma senza scommessa."]
       : [" Se l'altro lato non scende abbastanza, il primo resta una scommessa."];
     regole.replaceChildren(
-      "Regole, come nel video: compra il lato che si vende a ", el("b", { text: `${fmt(cfg.primo_lato_max)} $` }),
+      "Regole: compra il lato che si vende a ", el("b", { text: `${fmt(cfg.primo_lato_max)} $` }),
       " o meno, poi l'altro quando la coppia costa al massimo ", el("b", { text: `${fmt(cfg.coppia_max)} $` }),
       " (commissioni a parte).", ...copertura,
       ` Al massimo ${fmt(cfg.spesa_max_per_mercato_usd, 0)} $ per mercato, niente nuovi ingressi negli ultimi ${secondiStop(cfg)} secondi. ` +
@@ -1510,7 +1505,7 @@ if (MODO_SERVER) {
 
 /* Quando pubblico una versione nuova della pagina, le schede aperte si ricaricano da sole
    (altrimenti una scheda lasciata aperta continua con la versione vecchia). */
-const VERSIONE_PAGINA = "2026-12-04.3";
+const VERSIONE_PAGINA = "2026-12-04.4";
 async function controllaVersione() {
   if (document.hidden) return;
   const attivo = document.activeElement;
