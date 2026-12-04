@@ -209,8 +209,13 @@ class Stato:
             self._avvisa(riga)
 
     def regola_mercati_chiusi(self) -> None:
-        """Ogni 10 s: per i mercati finiti con posizioni virtuali, chiede chi ha vinto."""
+        """Appena un mercato finisce incassa le coppie Up + Down (pagano 1 $ comunque vada).
+        Ogni 10 s chiede a Polymarket chi ha vinto i mercati con quote senza coppia."""
         adesso = time.time()
+        for r in self.sim.incassa_coppie(adesso):
+            self._avvisa_lock(f"[{ora()}] Mercato finito: {r['coppie']:.2f} coppie Up + Down, pagano 1 $"
+                              f" l'una comunque vada: speso {r['speso']:.2f} $, incassato"
+                              f" {r['incassato']:.2f} $, risultato {r['risultato']:+.2f} $")
         if adesso - self._ultima_regolazione < 10:
             return
         self._ultima_regolazione = adesso

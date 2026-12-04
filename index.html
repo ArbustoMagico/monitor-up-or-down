@@ -590,7 +590,7 @@ details table { margin-top: 10px; max-width: 640px; }
   </footer>
 </div>
 
-<script src="motore.js"></script>
+<script src="motore.js?v=2026-12-04.3"></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -1221,7 +1221,7 @@ function disegnaAperta(s, p, cfg) {
   }
   const altre = p.aperte.filter((a) => !c || a.slug !== c.slug);
   if (altre.length) {
-    parti.push(el("p", { class: "muted", text: `In attesa del risultato: ${altre.map(nomeMercato).join("; ")}.` }));
+    parti.push(el("p", { class: "muted", text: `Quote senza coppia, aspetto da Polymarket chi ha vinto (di solito 1-6 minuti): ${altre.map(nomeMercato).join("; ")}.` }));
   }
   box.replaceChildren(...parti);
 }
@@ -1298,14 +1298,15 @@ function disegnaChiusi(chiusi) {
   firmaChiusi = firma;
   const box = $("#p-chiusi-tabella");
   if (!chiusi.length) {
-    box.replaceChildren(el("p", { class: "muted", text: "Nessun mercato chiuso con operazioni. Il risultato arriva circa 30 secondi dopo la fine di ogni mercato." }));
+    box.replaceChildren(el("p", { class: "muted", text: "Nessun mercato chiuso con operazioni. Le coppie Up + Down si incassano appena il mercato finisce." }));
     return;
   }
   const testa = el("tr", {}, ["Mercato", "Ha vinto", "Coppie", "Di cui coperte a fine", "Senza coppia", "Speso", "Incassato", "Risultato"]
     .map((t, i) => el("th", { class: i > 1 ? "dx" : "", text: t })));
   const righe = chiusi.map((r) => el("tr", {}, [
     el("td", { text: nomeMercato(r) }),
-    el("td", { text: r.vincitore === "up" ? "Up" : "Down" }),
+    el("td", { text: r.vincitore ? (r.vincitore === "up" ? "Up" : "Down") : "in arrivo",
+               class: r.vincitore ? "" : "muted" }),
     el("td", { class: "dx", text: fmt(r.coppie) }),
     el("td", { class: "dx", text: r.coperte >= 0.01 ? fmt(r.coperte) : "—" }),
     el("td", { class: "dx", text: r.scoperte >= 0.01 ? `${fmt(r.scoperte)} ${r.lato_scoperto === "up" ? "Up" : "Down"}` : "—" }),
@@ -1506,6 +1507,23 @@ if (MODO_SERVER) {
   setInterval(aggiorna, 1000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") aggiorna(); });
 }
+
+/* Quando pubblico una versione nuova della pagina, le schede aperte si ricaricano da sole
+   (altrimenti una scheda lasciata aperta continua con la versione vecchia). */
+const VERSIONE_PAGINA = "2026-12-04.3";
+async function controllaVersione() {
+  if (document.hidden) return;
+  const attivo = document.activeElement;
+  if (attivo && /^(INPUT|SELECT|TEXTAREA)$/.test(attivo.tagName)) return;   // non interrompere chi scrive
+  try {
+    const r = await fetch(`versione.txt?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) return;
+    const v = (await r.text()).trim();
+    if (/^[\w.-]{1,40}$/.test(v) && v !== VERSIONE_PAGINA) location.reload();
+  } catch { /* senza rete: riprova dopo */ }
+}
+setInterval(controllaVersione, 120000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) controllaVersione(); });
 </script>
 </body>
 </html>
