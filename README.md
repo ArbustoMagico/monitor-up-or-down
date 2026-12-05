@@ -46,7 +46,11 @@ Sito non ufficiale, non collegato a Polymarket. Non è un consiglio finanziario.
   quando riparte. Per questo:
   - il bot visita se stesso ogni 10 minuti;
   - `.github/workflows/backup.yml` ogni 15 minuti salva il portafoglio nel ramo `dati`
-    (e intanto lo tiene sveglio). Se Render riavvia, il bot riparte dall'ultimo backup.
+    (e intanto lo tiene sveglio). Se Render riavvia, il bot riparte dall'ultimo backup,
+    letto dall'API di GitHub (la copia raw può avere qualche minuto di ritardo).
+  - Gli orari automatici di GitHub saltano spesso: per questo ogni backup aspetta 14 minuti
+    nell'ambiente `attesa-15-minuti` (Settings → Environments, «Wait timer») e poi fa partire
+    il successivo. L'orario resta come riserva se la catena si interrompe.
 - `server/pin.hash` contiene solo l'impronta del PIN, non il PIN.
 - Render non si aggiorna da solo quando cambia il codice (il repository è collegato come
   pubblico): dopo una modifica serve «Manual Deploy → Deploy latest commit».

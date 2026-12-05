@@ -104,10 +104,43 @@ class Guardia:
             return "PIN sbagliato"
 
 
-def scarica_json(url: str, timeout: float = 20) -> object:
-    req = urllib.request.Request(url, headers={"User-Agent": AGENTE, "Cache-Control": "no-cache"})
+def scarica_json(url: str, timeout: float = 20, intestazioni: dict | None = None) -> object:
+    req = urllib.request.Request(url, headers={"User-Agent": AGENTE, "Cache-Control": "no-cache",
+                                               **(intestazioni or {})})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read(20_000_000))
+
+
+def url_api_github(url: str) -> str | None:
+    """https://raw.githubusercontent.com/UTENTE/REPO/RAMO/file -> lo stesso file letto dall'API di
+    GitHub, che da' sempre l'ultima versione (la copia raw puo' avere fino a 5 minuti di ritardo)."""
+    u = urlparse(url)
+    parti = u.path.strip("/").split("/", 3)
+    if u.netloc != "raw.githubusercontent.com" or len(parti) != 4 or not all(parti):
+        return None
+    utente, repo, ramo, file = parti
+    return f"https://api.github.com/repos/{utente}/{repo}/contents/{file}?ref={ramo}"
+
+
+def leggi_backup(url: str) -> dict:
+    """Scarica il backup: prima dall'API di GitHub (sempre aggiornata), poi dalla copia raw se
+    l'API non risponde (per esempio troppe richieste dallo stesso indirizzo). Errore se nessuna va."""
+    fonti = [(f"{url}?t={int(time.time())}", None)]
+    api = url_api_github(url)
+    if api:
+        fonti.insert(0, (api, {"Accept": "application/vnd.github.raw",
+                               "X-GitHub-Api-Version": "2022-11-28"}))
+    errori = []
+    for fonte, intestazioni in fonti:
+        try:
+            b = scarica_json(fonte, intestazioni=intestazioni)
+            p = b.get("portafoglio") if isinstance(b, dict) else None
+            if not isinstance(p, dict) or p.get("versione") != 1 or "cassa_usd" not in p:
+                raise ValueError("backup non valido")
+            return b
+        except Exception as e:
+            errori.append(f"{'API' if intestazioni else 'raw'} {type(e).__name__}: {e}")
+    raise OSError("; ".join(errori))
 
 
 def ripristina(url: str) -> str:
@@ -118,20 +151,19 @@ def ripristina(url: str) -> str:
     ultimo_errore = ""
     for tentativo in range(5):
         try:
-            b = scarica_json(f"{url}?t={int(time.time())}")
-            p = b.get("portafoglio") if isinstance(b, dict) else None
-            if not isinstance(p, dict) or p.get("versione") != 1 or "cassa_usd" not in p:
-                return "Backup non valido: parto da un portafoglio nuovo."
-            cfg, errore = valida_regole(b.get("regole"))
-            if not errore:
-                FILE_CONFIG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-            p["origine"] = "ripristinato"
-            FILE_PORTAFOGLIO.write_text(json.dumps(p, indent=1), encoding="utf-8")
-            quando = time.strftime("%d/%m %H:%M", time.localtime(b.get("salvato", 0)))
-            return f"Portafoglio ripreso dal backup del {quando}."
+            b = leggi_backup(url)
         except Exception as e:      # rete o formato: riprovo un po' e poi parto da zero
-            ultimo_errore = f"{type(e).__name__}: {e}"
+            ultimo_errore = str(e)
             time.sleep(5 * (tentativo + 1))
+            continue
+        p = b["portafoglio"]
+        cfg, errore = valida_regole(b.get("regole"))
+        if not errore:
+            FILE_CONFIG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        p["origine"] = "ripristinato"
+        FILE_PORTAFOGLIO.write_text(json.dumps(p, indent=1), encoding="utf-8")
+        quando = time.strftime("%d/%m %H:%M", time.localtime(b.get("salvato", 0)))
+        return f"Portafoglio ripreso dal backup del {quando}."
     return f"Backup non raggiungibile ({ultimo_errore}): parto da un portafoglio nuovo."
 
 

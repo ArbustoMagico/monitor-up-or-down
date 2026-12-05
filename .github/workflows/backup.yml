@@ -1,5 +1,12 @@
 # Ogni 15 minuti scarica il portafoglio virtuale dal server (Render) e lo salva nel ramo "dati".
 # Se Render riavvia il bot, il bot riparte da qui. La visita tiene anche sveglio il server.
+#
+# Come fa a ripartire ogni 15 minuti: gli orari "schedule" di GitHub non sono affidabili (il 4-5/12
+# GitHub ne ha eseguito uno solo in 13 ore). Per questo ogni backup, finito il salvataggio, aspetta
+# 14 minuti nell'ambiente "attesa-15-minuti" (Settings -> Environments, "Wait timer": mentre aspetta
+# non usa macchine di GitHub) e poi fa partire il backup successivo. L'orario resta come riserva:
+# se la catena si interrompe, il primo backup a orario la fa ripartire.
+# Per fermare tutto: Actions -> "Backup del portafoglio" -> "..." -> Disable workflow.
 name: Backup del portafoglio
 
 on:
@@ -8,11 +15,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: backup
-  cancel-in-progress: false
+  contents: write      # scrivere il ramo "dati"
+  actions: write       # far partire il backup successivo
 
 env:
   SERVER: https://monitor-up-or-down.onrender.com
@@ -22,6 +26,10 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Un salvataggio alla volta. Un backup fatto partire a mano non aspetta l'attesa della catena.
+    concurrency:
+      group: backup-salvataggio
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,9 +45,21 @@ jobs:
 
       - name: Decide se salvarlo
         id: decidi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          curl -fsS "https://raw.githubusercontent.com/${{ github.repository }}/dati/$FILE?t=$(date +%s)" \
-            -o "$RUNNER_TEMP/vecchio.json" || echo "{}" > "$RUNNER_TEMP/vecchio.json"
+          # Il backup gia' salvato si legge dall'API di GitHub, sempre aggiornata. La copia "raw"
+          # puo' avere fino a 5 minuti di ritardo: serve solo se l'API non risponde.
+          codice=$(curl -sS -o "$RUNNER_TEMP/vecchio.json" -w "%{http_code}" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/${{ github.repository }}/contents/$FILE?ref=dati") || codice=000
+          if [ "$codice" = 404 ]; then
+            echo "{}" > "$RUNNER_TEMP/vecchio.json"      # ancora nessun backup
+          elif [ "$codice" != 200 ]; then
+            echo "API di GitHub: risposta $codice, leggo la copia raw"
+            curl -fsS "https://raw.githubusercontent.com/${{ github.repository }}/dati/$FILE?t=$(date +%s)" \
+              -o "$RUNNER_TEMP/vecchio.json" || { echo "Backup salvato non leggibile: non salvo"; exit 1; }
+          fi
           if python3 server/decidi_backup.py "$RUNNER_TEMP/vecchio.json" "$RUNNER_TEMP/nuovo.json"; then
             echo "salva=si" >> "$GITHUB_OUTPUT"
           fi
@@ -57,3 +77,34 @@ jobs:
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -qm "Backup del portafoglio virtuale"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" dati
+
+  prossimo:
+    # Aspetta 14 minuti (il "Wait timer" dell'ambiente) e fa partire il backup successivo.
+    # Parte anche se il backup e' fallito (server addormentato o lento), non se l'hai annullato tu.
+    needs: backup
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: attesa-15-minuti
+      deployment: false
+    steps:
+      - name: Fa partire il backup successivo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Se e' partito un backup piu' recente (a orario o a mano) e non e' ancora finito,
+          # la catena la continua lui: cosi' ne resta sempre una sola.
+          altri=$(gh run list --workflow backup.yml --branch "${{ github.ref_name }}" --limit 20 \
+            --json number,status \
+            --jq '[.[] | select(.status != "completed" and .number > ${{ github.run_number }})] | length') || altri=0
+          if [ "$altri" != 0 ]; then
+            echo "C'e' gia' un backup piu' recente in corso: continua lui."
+            exit 0
+          fi
+          for i in 1 2 3; do
+            gh workflow run backup.yml --ref "${{ github.ref_name }}" && exit 0
+            sleep 20
+          done
+          echo "Non sono riuscito a far partire il backup successivo" && exit 1
