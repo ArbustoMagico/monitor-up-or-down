@@ -760,6 +760,7 @@ details table { margin-top: 10px; }
           <label>Spesa massima per mercato ($)<input name="spesa_max_per_mercato_usd" inputmode="decimal" autocomplete="off"></label>
           <label>Primo lato: compra se costa al massimo ($)<input name="primo_lato_max" inputmode="decimal" autocomplete="off"></label>
           <label>Coppia: completa se costa al massimo ($)<input name="coppia_max" inputmode="decimal" autocomplete="off"></label>
+          <label>Limite di perdita: copri subito se la coppia arriva a ($, 2 = spento)<input name="limite_coppia" inputmode="decimal" autocomplete="off"></label>
           <label>Copertura: secondi prima della fine<input name="copertura_ultimi_secondi" inputmode="numeric" autocomplete="off"></label>
           <label>Niente nuovi ingressi negli ultimi (secondi)<input name="no_ingresso_ultimi_secondi" inputmode="numeric" autocomplete="off"></label>
           <label>Capitale virtuale (€, vale al prossimo «Ricomincia»)<input name="capitale_eur" inputmode="numeric" autocomplete="off"></label>
@@ -796,7 +797,7 @@ details table { margin-top: 10px; }
   <p>Testa o Croce è un sito non ufficiale, non collegato a Polymarket. Legge solo i prezzi pubblici e fa operazioni con soldi finti: nessun ordine vero, nessun login, nessun consiglio finanziario.</p>
 </footer>
 
-<script src="motore.js?v=2026-12-04.6"></script>
+<script src="motore.js?v=2026-12-05.1"></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -1421,10 +1422,14 @@ function disegnaPortafoglio(s) {
       ? [" Se a ", el("b", { text: `${cfg.copertura_ultimi_secondi} secondi` }),
          " dalla fine la coppia non è completa, compra l'altro lato al prezzo che c'è: ogni mercato finisce con Up e Down insieme, in guadagno o in perdita, ma senza scommessa."]
       : [" Se l'altro lato non scende abbastanza, il primo resta una scommessa."];
+    const limite = limiteAttivo(cfg)
+      ? [" Se completare la coppia costerebbe già ", el("b", { text: `${fmt(cfg.limite_coppia)} $` }),
+         " o più, compra subito l'altro lato: la perdita resta piccola invece di crescere fino alla fine."]
+      : [];
     regole.replaceChildren(
       "Compra il lato che si vende a ", el("b", { text: `${fmt(cfg.primo_lato_max)} $` }),
       " o meno, poi l'altro quando la coppia costa al massimo ", el("b", { text: `${fmt(cfg.coppia_max)} $` }),
-      " (commissioni a parte).", ...copertura,
+      " (commissioni a parte).", ...limite, ...copertura,
       ` Al massimo ${fmt(cfg.spesa_max_per_mercato_usd, 0)} $ per mercato, niente nuovi ingressi negli ultimi ${secondiStop(cfg)} secondi. ` +
       `Capitale: ${euro(p.capitale_eur)} = ${dollari(p.capitale_usd)}, cambio ${p.tasso_fonte}. ` +
       "Compra ai prezzi in vendita veri, ma senza la concorrenza degli altri bot: nella realtà andrebbe peggio."
@@ -1439,6 +1444,11 @@ function disegnaPortafoglio(s) {
   disegnaRischio(s, p, stat, cfg);
   disegnaChiusi(p.chiusi);
   disegnaOperazioni(p.operazioni);
+}
+
+// Il limite di perdita conta solo sotto 1,50 $ (sopra non scatta mai: 0,48 + 0,99 = 1,47).
+function limiteAttivo(cfg) {
+  return typeof cfg.limite_coppia === "number" && cfg.limite_coppia < 1.5;
 }
 
 // Secondi prima della fine in cui non apre nuove posizioni.
@@ -1474,7 +1484,8 @@ function disegnaAperta(s, p, cfg) {
     const se = (lato, x) => el("span", { class: classeSegno(x) }, [
       icona(x >= 0 ? "i-su" : "i-giu"), `Se vince ${lato}: ${conSegno(x, "$")}`]);
     parti.push(el("p", { class: "se" }, [se("Up", a.se_vince_up), se("Down", a.se_vince_down)]));
-    const coperta = a.coperte >= 0.01 ? " Completata con la copertura di fine mercato." : "";
+    const coperta = a.limitato ? " Completata subito per non perdere di più (limite di perdita)."
+      : a.coperte >= 0.01 ? " Completata con la copertura di fine mercato." : "";
     const nome = (l) => (l === "up" ? "Up" : "Down");
     const altro = a.primo === "up" ? "down" : "up";
     const qPrimo = a.primo === "up" ? a.quote_up : a.quote_down;
@@ -1496,6 +1507,7 @@ function disegnaAperta(s, p, cfg) {
           : `Copertura: compro ${nome(altro)} al prezzo che c'è (adesso ${dollari(ask)}).`;
       } else {
         testoAttesa = `Per completare la coppia serve ${nome(altro)} a ${dollari(limite)} o meno (adesso ${dollari(ask)}). ` +
+          (limiteAttivo(cfg) ? `Se sale a ${dollari(cfg.limite_coppia - medio)}, lo compra subito per limitare la perdita. ` : "") +
           (cfg.copri_sempre
             ? `Se non succede, a ${cfg.copertura_ultimi_secondi} secondi dalla fine lo compra comunque al prezzo che c'è.`
             : `Finché non succede è una scommessa su ${nome(a.primo)}.`);
@@ -1798,6 +1810,14 @@ function disegnaRischio(s, p, st, cfg) {
     "Perché si perde: il bot compra prima il lato che costa ", b(`${fmt(cfg.primo_lato_max)} $`), " o meno, poi aspetta che anche l'altro scenda. ",
     "Se non scende, il primo lato resta da solo: se vince paga 1 $ a quota, se perde vale zero e si perde tutto quello che è costato.",
   ]));
+  if (limiteAttivo(cfg)) {
+    parti.push(el("p", {}, [
+      "Il limite di perdita: appena completare la coppia costerebbe ", b(`${fmt(cfg.limite_coppia)} $`),
+      " o più, il bot la completa subito. Così in un mercato perso perde circa ", b(`${fmt(cfg.limite_coppia - 1)} $ a coppia`),
+      " più le commissioni, invece di arrivare fino a circa 0,50 $ a coppia. In cambio vince meno spesso, perché a volte l'altro lato sarebbe sceso dopo. ",
+      "Il limite rende le perdite più piccole, non fa guadagnare: provato su 288 mercati veri del 4-5 dicembre, il bot perdeva comunque, con o senza limite.",
+    ]));
+  }
   if (st.persi_scoperti) {
     parti.push(el("p", {}, [b(`${st.persi_scoperti} dei ${st.persi} mercati persi`), " avevano anche quote senza coppia: quelle valgono zero se vince l'altro lato."]));
   }
@@ -1821,7 +1841,7 @@ function disegnaChiusi(chiusi) {
     box.replaceChildren(el("p", { class: "muted", text: "Nessun mercato chiuso con operazioni. Le coppie Up + Down si incassano appena il mercato finisce." }));
     return;
   }
-  const testa = el("tr", {}, ["Mercato", "Ha vinto", "Coppie", "Di cui coperte a fine", "Senza coppia", "Speso", "Incassato", "Risultato"]
+  const testa = el("tr", {}, ["Mercato", "Ha vinto", "Coppie", "Di cui coperte dopo", "Senza coppia", "Speso", "Incassato", "Risultato"]
     .map((t, i) => el("th", { class: i > 1 ? "dx" : "", text: t })));
   const righe = chiusi.map((r) => el("tr", {}, [
     el("td", { text: nomeMercato(r) }),
@@ -1881,7 +1901,7 @@ $("#azzera").addEventListener("click", async (e) => {
 
 /* ---------- regole modificabili */
 const CAMPI_REGOLE = ["capitale_eur", "spesa_max_per_mercato_usd", "primo_lato_max", "coppia_max",
-  "copertura_ultimi_secondi", "no_ingresso_ultimi_secondi"];
+  "limite_coppia", "copertura_ultimi_secondi", "no_ingresso_ultimi_secondi"];
 function regoleAttuali() {
   return MODO_SERVER ? ultimo?.sim?.config : Motore.stato?.sim.cfg;
 }
@@ -2062,7 +2082,7 @@ if (MODO_SERVER) {
 
 /* Quando pubblico una versione nuova della pagina, le schede aperte si ricaricano da sole
    (altrimenti una scheda lasciata aperta continua con la versione vecchia). */
-const VERSIONE_PAGINA = "2026-12-04.6";
+const VERSIONE_PAGINA = "2026-12-05.1";
 async function controllaVersione() {
   if (document.hidden) return;
   const attivo = document.activeElement;

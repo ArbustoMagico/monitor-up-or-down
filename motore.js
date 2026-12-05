@@ -29,6 +29,7 @@ const Motore = (() => {
     spesa_max_per_mercato_usd: 100,
     primo_lato_max: 0.48,
     coppia_max: 0.90,
+    limite_coppia: 1.05,
     no_ingresso_ultimi_secondi: 60,
     copri_sempre: true,
     copertura_ultimi_secondi: 90,
@@ -38,6 +39,7 @@ const Motore = (() => {
     spesa_max_per_mercato_usd: [1, 1_000_000],
     primo_lato_max: [0.01, 0.99],
     coppia_max: [0.02, 1.0],
+    limite_coppia: [1.0, 2.0],
     no_ingresso_ultimi_secondi: [0, 3600],
     copertura_ultimi_secondi: [0, 3600],
   };
@@ -262,6 +264,7 @@ const Motore = (() => {
   const NOMI_REGOLE = {
     capitale_eur: "il capitale", spesa_max_per_mercato_usd: "la spesa per mercato",
     primo_lato_max: "il prezzo del primo lato", coppia_max: "il prezzo della coppia",
+    limite_coppia: "il limite di perdita della coppia",
     no_ingresso_ultimi_secondi: "i secondi senza nuovi ingressi", copertura_ultimi_secondi: "i secondi della copertura",
   };
   const numeroIt = (x) => x.toLocaleString("it-IT");
@@ -389,7 +392,7 @@ const Motore = (() => {
             aperte[c.slug] = pos;
           }
         }
-      } else if (entrataOk && pos && pos.primo) {
+      } else if (entrataOk && pos && pos.primo && !pos.limitato) {
         const manca = obiettivo - pos[pos.primo].quote;
         if (manca > 0) this.compra(pos, pos.primo, cfg.primo_lato_max, manca, c, "primo lato");
       }
@@ -401,7 +404,18 @@ const Motore = (() => {
         if (manca > 0) {
           const medio = pos[primo].spesa / pos[primo].quote;
           manca -= this.compra(pos, altro, cfg.coppia_max - medio, manca, c, "secondo lato");
-          // 3) copertura: verso la fine compra l'altro lato a qualsiasi prezzo, cosi'
+          // 3) limite di perdita: se la coppia costerebbe gia' limite_coppia o di piu',
+          //    compra subito l'altro lato (perdita piccola adesso invece di una grande dopo).
+          const ask = libri[altro].length ? libri[altro][0][0] : null;
+          if (manca >= 1 && !copertura && ask !== null && medio + ask >= cfg.limite_coppia - 1e-9) {
+            const comprate = this.compra(pos, altro, PREZZO_MAX_COPERTURA, Math.max(manca, c.min_quote), c, "limite");
+            if (comprate) {
+              pos.limitato = true;
+              pos.coperte = (pos.coperte || 0) + comprate;
+              manca -= comprate;
+            }
+          }
+          // 4) copertura: verso la fine compra l'altro lato a qualsiasi prezzo, cosi'
           //    il mercato finisce con Up e Down insieme (niente scommessa).
           //    Sotto il minimo di Polymarket (5 quote) ne compra 5: ne avanza qualcuna.
           if (copertura && manca >= 1) {   // per meno di una quota non conviene comprarne 5
@@ -555,7 +569,7 @@ const Motore = (() => {
           const speso = costoLato(pos.up) + costoLato(pos.down);
           return {
             slug: pos.slug, asset: pos.asset, durata: pos.durata, inizio_ts: pos.inizio_ts, fine_ts: pos.fine_ts,
-            primo: pos.primo, coperte: pos.coperte || 0,
+            primo: pos.primo, coperte: pos.coperte || 0, limitato: !!pos.limitato,
             quote_up: pos.up.quote, quote_down: pos.down.quote,
             medio_up: pos.up.quote ? pos.up.spesa / pos.up.quote : null,
             medio_down: pos.down.quote ? pos.down.spesa / pos.down.quote : null,

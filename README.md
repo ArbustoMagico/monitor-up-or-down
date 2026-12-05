@@ -20,9 +20,11 @@ Pagina web (prima si chiamava "Monitor Up or Down") che segue i mercati "Up or D
 1. Compra il lato (Up o Down) che costa **0,48 $** o meno, fino a **100 $** per mercato.
 2. Compra l'altro lato quando la coppia costa al massimo **0,90 $**: da lì incassa 1 $ per coppia
    comunque vada.
-3. Se a **90 secondi** dalla fine la coppia non è completa, compra l'altro lato al prezzo che c'è
+3. **Limite di perdita:** se completare la coppia costerebbe già **1,05 $** o più, compra subito
+   l'altro lato. La perdita di un mercato resta piccola (prima arrivava a circa −50 $).
+4. Se a **90 secondi** dalla fine la coppia non è completa, compra l'altro lato al prezzo che c'è
    (in guadagno o in perdita, ma niente scommessa).
-4. Negli ultimi 90 secondi non inizia acquisti nuovi.
+5. Negli ultimi 90 secondi non inizia acquisti nuovi.
 
 Compra ai prezzi in vendita veri e paga le commissioni di Polymarket, ma non ha la concorrenza
 degli altri bot: nella realtà i risultati sarebbero peggiori.

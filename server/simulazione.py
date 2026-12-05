@@ -15,6 +15,10 @@ La strategia del video ("45 centesimi su sale, 50 su scende"):
      Down insieme: il risultato puo' essere positivo o negativo, ma non e' una scommessa.
      Con `copri_sempre` falso il primo lato resta scoperto: si vince o si perde tutto
      quello che si e' speso su quel lato.
+  4. Limite di perdita (`limite_coppia`): se completare la coppia costerebbe gia' questo
+     prezzo o di piu', compra subito l'altro lato invece di aspettare la fine. Cosi' la
+     perdita resta piccola (circa limite - 1 $ a coppia) invece di arrivare a ~0,50 $ a coppia.
+     Con 2 il limite e' spento.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ CONFIG_BASE = {
     "spesa_max_per_mercato_usd": 50,
     "primo_lato_max": 0.48,
     "coppia_max": 0.95,
+    "limite_coppia": 1.05,
     "no_ingresso_ultimi_secondi": 60,
     "copri_sempre": True,
     "copertura_ultimi_secondi": 90,
@@ -54,6 +59,7 @@ LIMITI = {
     "spesa_max_per_mercato_usd": (1, 1_000_000),
     "primo_lato_max": (0.01, 0.99),
     "coppia_max": (0.02, 1.0),
+    "limite_coppia": (1.0, 2.0),
     "no_ingresso_ultimi_secondi": (0, 3600),
     "copertura_ultimi_secondi": (0, 3600),
 }
@@ -280,7 +286,7 @@ class Simulatore:
                     if self._compra(pos, lato, cfg["primo_lato_max"], obiettivo, c, "primo lato"):
                         pos["primo"] = lato
                         aperte[c["slug"]] = pos
-            elif entrata_ok and pos and pos["primo"]:
+            elif entrata_ok and pos and pos["primo"] and not pos.get("limitato"):
                 lato = pos["primo"]
                 manca = obiettivo - pos[lato]["quote"]
                 if manca > 0:
@@ -295,7 +301,19 @@ class Simulatore:
                     medio = pos[primo]["spesa"] / pos[primo]["quote"]
                     manca -= self._compra(pos, altro, cfg["coppia_max"] - medio, manca, c, "secondo lato")
 
-                # 3) copertura: verso la fine compra l'altro lato a qualsiasi prezzo, cosi'
+                    # 3) limite di perdita: se la coppia costerebbe gia' `limite_coppia` o di piu',
+                    #    compra subito l'altro lato (perdita piccola adesso invece di una grande dopo).
+                    ask = libri[altro][0][0] if libri[altro] else None
+                    if (manca >= 1 and not copertura and ask is not None
+                            and medio + ask >= cfg["limite_coppia"] - 1e-9):
+                        comprate = self._compra(pos, altro, PREZZO_MAX_COPERTURA,
+                                                max(manca, c["min_quote"]), c, "limite")
+                        if comprate:
+                            pos["limitato"] = True
+                            pos["coperte"] = pos.get("coperte", 0.0) + comprate
+                            manca -= comprate
+
+                # 4) copertura: verso la fine compra l'altro lato a qualsiasi prezzo, cosi'
                 #    il mercato finisce con Up e Down insieme (niente scommessa).
                 #    Sotto il minimo di Polymarket (5 quote) ne compra 5: ne avanza qualcuna.
                 if copertura and manca >= 1:   # per meno di una quota non conviene comprarne 5
@@ -443,7 +461,7 @@ class Simulatore:
                 aperte.append({
                     "slug": pos["slug"], "asset": pos["asset"], "durata": pos["durata"],
                     "inizio_ts": pos["inizio_ts"], "fine_ts": pos["fine_ts"], "primo": pos["primo"],
-                    "coperte": pos.get("coperte", 0.0),
+                    "coperte": pos.get("coperte", 0.0), "limitato": bool(pos.get("limitato")),
                     "quote_up": up["quote"], "quote_down": down["quote"],
                     "medio_up": up["spesa"] / up["quote"] if up["quote"] else None,
                     "medio_down": down["spesa"] / down["quote"] if down["quote"] else None,
